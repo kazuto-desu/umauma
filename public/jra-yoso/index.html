@@ -932,7 +932,7 @@ details.others[open] { display: grid; gap: 10px }
     "調教と厩舎がそろう", "調教と厩舎が食い違う", "弱いのに調教だけ良い", "休み明けで体重増", "前走凡走で厩舎も弱気", "前走凡走でも厩舎は前向き",
     "前回より時計が速い", "前回より時計が遅い", "前走好走で時計も速い", "前走好走で時計が落ちた",
     "追っても時計が出ない", "楽に時計を保った", "楽にして時計も落ちた", "強めで時計を詰めた", "前走好走で追い方込みで落ちた",
-    "人気なのに厩舎印が弱い", "前走人気薄で好走", "初めての競馬場", "牝馬", "三歳", "少頭数の人気馬", "人気が上の馬に前に先着", "人気なのに格下に前に負けた", "中央所属",
+    "人気なのに厩舎印が弱い", "前走人気薄で好走", "初めての競馬場", "牝馬", "三歳", "少頭数の人気馬", "人気が上の馬に前に先着", "人気なのに格下に前に負けた", "中央所属", "先行上位", "末脚上位", "ハイペースで末脚上位", "スローで先行上位", "ハイペースで先行上位", "スローで末脚上位",
     "人気薄で調教好評", "軽め・単走の調教で4番人気以下", "状態維持の短評で4〜7番人気", "余裕の短評の人気馬"];
   const MULTI_GROUP = { オッズ: "オッズ", 過去走の強さ: "過去走", 過去走なし: "過去走", 堅実: "過去走", 大敗続き: "過去走", 前に行く: "展開・脚質", 捲り: "展開・脚質", 後方一辺倒: "展開・脚質",
     調教好評: "調教", 調教不評: "調教", 調教タイム上位: "調教", 一杯: "調教", 強め: "調教", 厩舎二重丸: "厩舎", 厩舎三角: "厩舎", 厩舎前向き: "厩舎", 厩舎消極的: "厩舎",
@@ -940,7 +940,7 @@ details.others[open] { display: grid; gap: 10px }
     調教と厩舎がそろう: "組み合わせ", 調教と厩舎が食い違う: "組み合わせ", 弱いのに調教だけ良い: "組み合わせ", 休み明けで体重増: "組み合わせ", 前走凡走で厩舎も弱気: "組み合わせ", 前走凡走でも厩舎は前向き: "組み合わせ",
     前回より時計が速い: "前回の追い切り比", 前回より時計が遅い: "前回の追い切り比", 前走好走で時計も速い: "前回の追い切り比", 前走好走で時計が落ちた: "前回の追い切り比",
     追っても時計が出ない: "前回の追い切り比", 楽に時計を保った: "前回の追い切り比", 楽にして時計も落ちた: "前回の追い切り比", 強めで時計を詰めた: "前回の追い切り比", 前走好走で追い方込みで落ちた: "前回の追い切り比",
-    人気なのに厩舎印が弱い: "厩舎", 前走人気薄で好走: "過去走", 初めての競馬場: "過去走", 牝馬: "馬の性・年齢", 三歳: "馬の性・年齢", 少頭数の人気馬: "レース条件", 人気が上の馬に前に先着: "対戦成績", 人気なのに格下に前に負けた: "対戦成績", 中央所属: "所属",
+    人気なのに厩舎印が弱い: "厩舎", 前走人気薄で好走: "過去走", 初めての競馬場: "過去走", 牝馬: "馬の性・年齢", 三歳: "馬の性・年齢", 少頭数の人気馬: "レース条件", 人気が上の馬に前に先着: "対戦成績", 人気なのに格下に前に負けた: "対戦成績", 中央所属: "所属", 先行上位: "展開・脚質", 末脚上位: "展開・脚質", ハイペースで末脚上位: "展開・脚質", スローで先行上位: "展開・脚質", ハイペースで先行上位: "展開・脚質", スローで末脚上位: "展開・脚質",
     人気薄で調教好評: "調教×人気", "軽め・単走の調教で4番人気以下": "調教×人気", "状態維持の短評で4〜7番人気": "調教×人気", 余裕の短評の人気馬: "調教×人気" };
   // 前回の追い切り（前走の前の最終追い切り）と今回を、同じコース・同じ距離の時計で比べる。追い方1段で3F約0.42秒、馬場1段で約0.09秒（記録から）
   const WK_LV = s => /一杯|叩/.test(s) ? 4 : /^強め|強めに追う|追って|^追/.test(s) ? 3 : /稍強|仕掛|仕|末強|直強|ゲート強/.test(s) ? 2 : 1;
@@ -956,8 +956,32 @@ details.others[open] { display: grid; gap: 10px }
     const adj = d * 3 / k + 0.42 * (ln - lp) - 0.09 * (gn != null && gp != null ? gn - gp : 0);
     return { d, k, adj, ls: ln - lp, lnow: ln, course: c.course, text: `${c.course} ${k}F ${b[k]}→${a[k]}（${d <= -0.05 ? Math.abs(d).toFixed(1) + "秒速い" : d >= 0.05 ? d.toFixed(1) + "秒遅い" : "同じ"}・${WK_NAME(lp)}→${WK_NAME(ln)}）` };
   }
-  const MULTI_W0 = {"b": -0.037, "w": {"オッズ": 0.728, "過去走の強さ": 0.34, "過去走なし": 0.013, "前に行く": 0.024, "調教好評": 0.109, "調教不評": -0.572, "調教タイム上位": 0.134, "一杯": -0.198, "強め": 0.134, "厩舎二重丸": 0.05, "厩舎三角": -0.259, "厩舎前向き": 0.191, "厩舎消極的": -0.126, "体重大幅増": -0.215, "体重大幅減": 0.092, "休み明け": -0.224, "転入初戦": 0.048, "減量騎手": 0.148, "捲り": 0.051, "後方一辺倒": -0.066, "堅実": 0.143, "大敗続き": 0.182, "調教と厩舎がそろう": 0.164, "調教と厩舎が食い違う": -0.228, "弱いのに調教だけ良い": -0.174, "休み明けで体重増": 0.236, "前走凡走で厩舎も弱気": -0.005, "前走凡走でも厩舎は前向き": 0.159, "前回より時計が速い": -0.138, "前回より時計が遅い": -0.198, "前走好走で時計も速い": 0.135, "前走好走で時計が落ちた": -0.25, "追っても時計が出ない": 0.135, "楽に時計を保った": 0.129, "楽にして時計も落ちた": -0.154, "強めで時計を詰めた": 0.139, "前走好走で追い方込みで落ちた": 0.032, "人気なのに厩舎印が弱い": -0.136, "前走人気薄で好走": -0.17, "初めての競馬場": -0.184, "牝馬": -0.263, "三歳": -0.057, "少頭数の人気馬": -0.178, "人気が上の馬に前に先着": 0.089, "人気なのに格下に前に負けた": -0.058, "中央所属": 0.3, "人気薄で調教好評": 0.043, "軽め・単走の調教で4番人気以下": 0.285, "状態維持の短評で4〜7番人気": 0.026, "余裕の短評の人気馬": -0.243}}; // 地方・中央の記録（11/26まで）から学んだ初期値。中央所属だけは記録が無いのでユーザーの判断で+0.3
+  const MULTI_W0 = {"b": -0.001, "w": {"オッズ": 0.743, "過去走の強さ": 0.365, "過去走なし": 0.016, "前に行く": 0.027, "調教好評": 0.099, "調教不評": -0.594, "調教タイム上位": 0.154, "一杯": -0.212, "強め": 0.123, "厩舎二重丸": 0.032, "厩舎三角": -0.268, "厩舎前向き": 0.194, "厩舎消極的": -0.128, "体重大幅増": -0.231, "体重大幅減": 0.105, "休み明け": -0.233, "転入初戦": 0.05, "減量騎手": 0.153, "捲り": 0.049, "後方一辺倒": -0.072, "堅実": 0.153, "大敗続き": 0.188, "調教と厩舎がそろう": 0.145, "調教と厩舎が食い違う": -0.24, "弱いのに調教だけ良い": -0.17, "休み明けで体重増": 0.261, "前走凡走で厩舎も弱気": 0.006, "前走凡走でも厩舎は前向き": 0.162, "前回より時計が速い": -0.15, "前回より時計が遅い": -0.202, "前走好走で時計も速い": 0.138, "前走好走で時計が落ちた": -0.264, "追っても時計が出ない": 0.135, "楽に時計を保った": 0.129, "楽にして時計も落ちた": -0.154, "強めで時計を詰めた": 0.139, "前走好走で追い方込みで落ちた": 0.032, "人気なのに厩舎印が弱い": -0.148, "前走人気薄で好走": -0.184, "初めての競馬場": -0.169, "牝馬": -0.263, "三歳": -0.065, "少頭数の人気馬": -0.168, "人気が上の馬に前に先着": 0.081, "人気なのに格下に前に負けた": -0.061, "中央所属": 0.3, "先行上位": 0.015, "末脚上位": -0.026, "ハイペースで末脚上位": 0.019, "スローで先行上位": 0, "ハイペースで先行上位": -0.004, "スローで末脚上位": -0.014, "人気薄で調教好評": 0.05, "軽め・単走の調教で4番人気以下": 0.294, "状態維持の短評で4〜7番人気": 0.013, "余裕の短評の人気馬": -0.264}}; // 地方・中央の記録（11/30まで）から学んだ初期値（展開の材料つき）。中央所属だけは記録が無いのでユーザーの判断で+0.3
   const logit = p => Math.log(Math.max(1e-4, p) / Math.max(1e-4, 1 - p)), sig = z => 1 / (1 + Math.exp(-z));
+  // 先行力・末脚力（レース内の順位）。多角的評価の「展開」の材料に使うので、先に出す
+  function styleRanks(rows) {
+    //  先行力：過去走の1コーナーの位置（頭数で割った前からの位置）の平均。展開予想があれば半分ずつ混ぜる。どちらも無ければ脚質の印
+    //  末脚力：過去走の上がり3F。距離で変わるので、このレースの全馬の過去走から「距離ごとの平均的な上がり」を直線で出し、それより何秒速いかの平均。
+    //          位置を上げてゴールした分（1コーナーの位置−着順）も少し足す
+    { const runsOf = r => (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験").slice(-3);
+      const n = rows.length, sty = { 逃: 0, 先: 0.25, 差: 0.6, 追: 0.85 };
+      rows.forEach(r => { const fc = runsOf(r).filter(q => q.first_corner && q.field > 1).map(q => (q.first_corner - 1) / (q.field - 1));
+        let v = fc.length ? fc.reduce((a, b) => a + b, 0) / fc.length : null;
+        if (r.h.tenkai && r.h.tenkai.rank && n > 1) { const t = (r.h.tenkai.rank - 1) / (n - 1); v = v == null ? t : (v + t) / 2; }
+        if (v == null && r.h.style && sty[r.h.style] != null) v = sty[r.h.style];
+        r.senkoV = v; });
+      for (const surf of ["ダ", "芝"]) {
+        const pts = rows.flatMap(r => runsOf(r).filter(q => q.agari && q.dist && (q.surface || "ダ") === surf).map(q => [q.dist, q.agari]));
+        if (pts.length < 6) continue;
+        const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+        const sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), slope = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
+        rows.forEach(r => { const rs = runsOf(r).filter(q => q.agari && q.dist && (q.surface || "ダ") === surf); if (!rs.length) return;
+          const res = rs.map(q => my + slope * (q.dist - mx) - q.agari), gain = rs.filter(q => q.first_corner && q.field > 1).map(q => (q.first_corner - q.finish) / q.field);
+          const v = res.reduce((a, b) => a + b, 0) / res.length + (gain.length ? 0.8 * gain.reduce((a, b) => a + b, 0) / gain.length : 0);
+          r.matsuV = r.matsuV == null ? v : Math.max(r.matsuV, v); }); }
+      const rank = (key, asc) => { const L = rows.filter(r => r[key] != null).sort((a, b) => asc ? a[key] - b[key] : b[key] - a[key]); L.forEach((r, i) => r[key + "Rank"] = i + 1); };
+      rank("senkoV", true); rank("matsuV", false); }
+  }
   function multiFeatures(rows, race, course, cfg = {}) {
     const form = r => { const L = (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験"); if (!L.length) return null;
       const sp = L.map(q => q.speed).filter(Number); if (sp.length) return Math.max(...sp);
@@ -1001,6 +1025,9 @@ details.others[open] { display: grid; gap: 10px }
       { const tt = r.h.training || "";
         Object.assign(X, { 人気薄で調教好評: b(pr >= 8 && X.調教好評), "軽め・単走の調教で4番人気以下": b(pr >= 4 && /軽め|単走/.test(tt)),
           "状態維持の短評で4〜7番人気": b(pr >= 4 && pr <= 7 && /順調|好調|持続|保つ|変わらず|変わりな/.test(tt) && !/デキ落ち/.test(tt)), 余裕の短評の人気馬: b(pr <= 3 && /余裕/.test(tt)) }); }
+      // 展開：先行力・末脚力の上位（前から3分の1）と、競馬ブックの展開予想のペースの組み合わせ（記録で、ハイペースの末脚上位は見込みの1.14倍、スローの末脚上位は0.80倍）
+      { const nn = rows.length, sT = r.senkoVRank && r.senkoVRank <= Math.ceil(nn / 3), mT = r.matsuVRank && r.matsuVRank <= Math.ceil(nn / 3), pc = race.tenkai && race.tenkai.pace;
+        Object.assign(X, { 先行上位: b(sT), 末脚上位: b(mT), ハイペースで末脚上位: b(pc === "H" && mT), スローで先行上位: b(pc === "S" && sT), ハイペースで先行上位: b(pc === "H" && sT), スローで末脚上位: b(pc === "S" && mT) }); }
       X.中央所属 = b(cfg.jraBonus > 0 && /^(美|栗|美浦|栗東)$/.test(r.h.affil || ""));
       Object.assign(X, { 人気が上の馬に前に先着: b(r.h2h.some(v => v.won && v.pop < pr)), 人気なのに格下に前に負けた: b(pr <= 3 && r.h2h.some(v => !v.won && v.pop > pr)) });
       const wc = workoutCompare(r.h); r.wkCmp = wc ? { ...wc, prevGood: pg } : null;
@@ -1188,7 +1215,7 @@ details.others[open] { display: grid; gap: 10px }
     const p3 = placeProbs(rows.map(r => r.p)), p3m = placeProbs(rows.map(r => r.pm));
     rows.forEach((r, i) => { r.p3 = p3[i]; r.p3m = p3m[i]; if (r.h.placeOdds) r.ev3 = r.p3 * r.h.placeOdds[0]; });
     // 多角的評価（オッズ＋過去走・調教・厩舎・状態・展開・特性を、記録から学んだ重みで合わせた3着内の確率）
-    multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0); winScore(rows, cfg.winW || WIN_W0);
+    styleRanks(rows); multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0); winScore(rows, cfg.winW || WIN_W0);
 
     // 組み合わせ：推定確率と、市場の確率から推定した配当
     const ps = rows.map(r => r.p), pms = rows.map(r => r.pm);
@@ -1383,28 +1410,6 @@ details.others[open] { display: grid; gap: 10px }
       const pos = /Ｖ争い|V争い|Ｖ候補|勝ち負け|警戒|要注目|軽視不可|侮れない|勢いに注意|強襲|躍進|主役|有力|逆転|首位|本命|中心|上位争い|好勝負|圏内|チャンス|今度こそ|終止符|好調キープ/.test(t);
       const neg = /静観|頭打ち|入着まで|苦戦|明らかに長い|課題|厳しい|苦しい|割引|疑問|大きな壁|足りない|ひと息|一息|今ひとつ|今一つ|物足り|見劣|強調できない/.test(t);
       r.pointTone = pos && !neg ? "強気" : neg && !pos ? "弱気" : "どちらとも"; });
-  // 先行力・末脚力（レース内の順位）
-    //  先行力：過去走の1コーナーの位置（頭数で割った前からの位置）の平均。展開予想があれば半分ずつ混ぜる。どちらも無ければ脚質の印
-    //  末脚力：過去走の上がり3F。距離で変わるので、このレースの全馬の過去走から「距離ごとの平均的な上がり」を直線で出し、それより何秒速いかの平均。
-    //          位置を上げてゴールした分（1コーナーの位置−着順）も少し足す
-    { const runsOf = r => (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験").slice(-3);
-      const n = rows.length, sty = { 逃: 0, 先: 0.25, 差: 0.6, 追: 0.85 };
-      rows.forEach(r => { const fc = runsOf(r).filter(q => q.first_corner && q.field > 1).map(q => (q.first_corner - 1) / (q.field - 1));
-        let v = fc.length ? fc.reduce((a, b) => a + b, 0) / fc.length : null;
-        if (r.h.tenkai && r.h.tenkai.rank && n > 1) { const t = (r.h.tenkai.rank - 1) / (n - 1); v = v == null ? t : (v + t) / 2; }
-        if (v == null && r.h.style && sty[r.h.style] != null) v = sty[r.h.style];
-        r.senkoV = v; });
-      for (const surf of ["ダ", "芝"]) {
-        const pts = rows.flatMap(r => runsOf(r).filter(q => q.agari && q.dist && (q.surface || "ダ") === surf).map(q => [q.dist, q.agari]));
-        if (pts.length < 6) continue;
-        const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-        const sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), slope = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
-        rows.forEach(r => { const rs = runsOf(r).filter(q => q.agari && q.dist && (q.surface || "ダ") === surf); if (!rs.length) return;
-          const res = rs.map(q => my + slope * (q.dist - mx) - q.agari), gain = rs.filter(q => q.first_corner && q.field > 1).map(q => (q.first_corner - q.finish) / q.field);
-          const v = res.reduce((a, b) => a + b, 0) / res.length + (gain.length ? 0.8 * gain.reduce((a, b) => a + b, 0) / gain.length : 0);
-          r.matsuV = r.matsuV == null ? v : Math.max(r.matsuV, v); }); }
-      const rank = (key, asc) => { const L = rows.filter(r => r[key] != null).sort((a, b) => asc ? a[key] - b[key] : b[key] - a[key]); L.forEach((r, i) => r[key + "Rank"] = i + 1); };
-      rank("senkoV", true); rank("matsuV", false); }
     // 先行馬・差し馬のおすすめ（2頭ずつ・表示だけ）：競馬ブックの展開予想（逃げ・好位＝先行、中位・後方＝差し）、無ければ過去走の1コーナーの位置（前から3分の1＝先行）
     { const er = rows.filter(r => r.h._early != null).sort((a, b) => a.h._early - b.h._early), cutN = Math.max(2, Math.ceil(er.length / 3));
       rows.forEach(r => { const g = r.h.tenkai && r.h.tenkai.group; r.styleG = g ? (/逃|好位|先/.test(g) ? "先行" : "差し") : r.h._early == null ? null : er.indexOf(r) < cutN ? "先行" : "差し"; });
@@ -1628,6 +1633,10 @@ details.others[open] { display: grid; gap: 10px }
         time: dm && dm[4] && /^\d+\.\d+\.\d$/.test(dm[4]) ? +dm[4].split(".")[0] * 60 + +dm[4].split(".")[1] + +dm[4].split(".")[2] / 10 : (dm && dm[4] && /^\d+\.\d$/.test(dm[4]) ? +dm[4] : null),
         cls: (head.match(/\s([A-C]\d?(?:-\d+)?|[2-4]歳|未勝利|新馬|OP|オープン)\s/) || [])[1] || null,
         rider: (seg.map(x => x.match(/^([^\s\d]{1,6})\s+[▲△☆◇★]?\d{2}(?:\.\d)?$/)).find(Boolean) || [])[1] || null,
+        clsRaw: head.split(/\s+/)[2] || null,
+        kin: +((seg.map(x => x.match(/^[^\s\d]{1,6}\s+[▲△☆◇★]?(\d{2}(?:\.\d)?)$/)).find(Boolean) || [])[1]) || null,
+        // 馬場状態：「3浦④ 7.16」の丸数字は良、黒丸数字は重、ただの数字は稍重か不良（見分けられない）
+        baba: (m => !m ? null : /[①-⑳]/.test(m[1]) ? "良" : /[❶-❿⓫-⓴]/.test(m[1]) ? "重" : "稍・不")(head.match(/^\d*\S([①-⑳❶-❿⓫-⓴]|\d+)\s/)),
         agari: paceIdx >= 0 && /-([\d.]+)$/.test(seg[paceIdx]) ? +seg[paceIdx].match(/-([\d.]+)$/)[1] : null,
         venue, surface: dm ? dm[2] : null, date: (head.match(/\s(\d{1,2})\.(\d{1,2})\s/) || []).slice(1, 3).map(Number).join(".") || null,
         _trial: isTrial ? { rank: finish, time: dm && dm[4] ? +dm[4] : null, going: dm ? dm[3] : null,
@@ -1697,7 +1706,7 @@ details.others[open] { display: grid; gap: 10px }
       const past = parsePast(t, s + 8, to);
       const races = past.filter(p => !p._trial);
       const trial = past.filter(p => p._trial && /能力試験/.test(p._trial.kind)).slice(-1)[0];
-      h.last3 = past.map(p => ({ finish: p.finish, pop: p.pop, margin: p.margin, dist: p.dist, first_corner: p.first_corner, venue: p.venue, surface: p.surface, passing: p.passing, field: p.field, rider: p.rider, time: p.time, cls: p.cls, date: p.date, agari: p.agari }));
+      h.last3 = past.map(p => ({ finish: p.finish, pop: p.pop, margin: p.margin, dist: p.dist, first_corner: p.first_corner, venue: p.venue, surface: p.surface, passing: p.passing, field: p.field, rider: p.rider, time: p.time, cls: p.cls, date: p.date, agari: p.agari, kin: p.kin, baba: p.baba, clsRaw: p.clsRaw }));
       h.debut = races.length === 0;
       if (h.debut && trial) h.trial = { ...trial._trial };
       const lastReal = races.slice(-1)[0];
