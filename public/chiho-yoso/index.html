@@ -1369,14 +1369,20 @@ details.others[open] { display: grid; gap: 10px }
         const qs = rows.filter(r => r.q3 != null).sort((x, y) => y.q3 - x.q3), [q1, q2, q3r] = qs, popAll = rows.slice().sort((x, y) => x.h.odds - y.h.odds);
         const mid = popAll.slice(3, 7).filter(r => r !== q1 && r !== q2).sort((x, y) => wq(y) - wq(x)).slice(0, 2);
         const tri3 = (x, y, z) => ({ type: "3連単", combo: [x, y, z].map(r => r.h.umaban).join("→") });
+        // 回収率重視の相手：4番人気以下で3着内の見込み15%以上の中から、オッズより評価が高い順（割安）。地方140R（学んでいない日の予想）で馬連66→100%・馬単77→108%・3連複87→115%・3連単62→113%（大きい当たり頼みの面あり）
+        const lv = rows.filter(r => r !== q1 && (r.popRank0 || 99) >= 4 && r.q3 != null && r.q3 >= 0.15).sort((x, y) => (y.value || 0) - (x.value || 0)), lv2 = lv.slice(0, 2), lv3 = lv.slice(0, 3);
+        const o3 = q2 ? [...new Set([q2, ...lv2])] : [];
         const umatan = (x, y) => ({ type: "馬単", combo: `${x.h.umaban}→${y.h.umaban}` });
         const byType = [
           { type: "単勝", note: "多角1位", bets: [{ type: "単勝", combo: `${q1.h.umaban}`, p: q1.p, odds: q1.h.odds, ev: q1.p * q1.h.odds }] },
           { type: "複勝", note: "多角1位", bets: [place(q1)] },
           { type: "ワイド", note: "多角1位→注目馬2頭", bets: nn.map(n => wide(top1, n)) },
-          ...(q2 ? [{ type: "馬連", note: "多角1位－2位", bets: [umaren(q1, q2)] }, { type: "馬単", note: "多角1位→2位", bets: [umatan(q1, q2)] }] : []),
-          ...(q2 && mid.length === 2 ? [{ type: "3連複", note: "多角1・2位×4〜7番人気の上位2頭", bets: mid.map(m => trio([q1, q2, m])) }] : []),
-          ...(q3r ? [{ type: "3連単", note: "多角1位→2位→3位／1位→3位→2位", bets: [tri3(q1, q2, q3r), tri3(q1, q3r, q2)] }] : []),
+          ...(lv2.length === 2 ? [{ type: "馬連", note: "多角1位－4番人気以下の割安2頭", bets: lv2.map(x => umaren(q1, x)) }, { type: "馬単", note: "多角1位→4番人気以下の割安2頭", bets: lv2.map(x => umatan(q1, x)) }]
+            : q2 ? [{ type: "馬連", note: "多角1位－2位", bets: [umaren(q1, q2)] }, { type: "馬単", note: "多角1位→2位", bets: [umatan(q1, q2)] }] : []),
+          ...(lv3.length === 3 ? [{ type: "3連複", note: "多角1位－4番人気以下の割安3頭（3点）", bets: [[0, 1], [0, 2], [1, 2]].map(([i, j]) => trio([q1, lv3[i], lv3[j]])) }]
+            : q2 && mid.length === 2 ? [{ type: "3連複", note: "多角1・2位×4〜7番人気の上位2頭", bets: mid.map(m => trio([q1, q2, m])) }] : []),
+          ...(o3.length === 3 ? [{ type: "3連単", note: "多角1位→（2位・割安2頭）の流し6点", bets: o3.flatMap(x => o3.filter(y => y !== x).map(y => tri3(q1, x, y))) }]
+            : q3r ? [{ type: "3連単", note: "多角1位→2位→3位／1位→3位→2位", bets: [tri3(q1, q2, q3r), tri3(q1, q3r, q2)] }] : []),
         ];
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
