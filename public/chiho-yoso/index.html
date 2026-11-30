@@ -1360,6 +1360,11 @@ details.others[open] { display: grid; gap: 10px }
         if (K.length >= 2) { const [k1, k2] = K; bets = [umaren(k1, k2), wide(k1, n1), wide(k1, n2), trio([k1, k2, n1]), trio([k1, k2, n2])]; kind = `来る${K.length}頭（人気どころは堅め）：${k1.h.umaban}・${k2.h.umaban}を中心に、注目馬${n1.h.umaban}・${n2.h.umaban}を絡める`; }
         else if (K.length === 1) { const k1 = K[0]; bets = [wide(k1, n1), wide(k1, n2), umaren(k1, n1), trio([k1, n1, n2])]; kind = `来る1頭：${k1.h.umaban}を軸に、注目馬${n1.h.umaban}・${n2.h.umaban}へ`; }
         else { bets = [wide(A, n1), wide(n1, n2), place(n1), trio([A, n1, n2])]; kind = `来るの馬なし（荒れそう）：注目馬${n1.h.umaban}・${n2.h.umaban}を中心に、人気馬は${A.h.umaban}を押さえ`; }
+        // おすすめ：ワイド 多角的評価1位→注目馬2頭（6番人気以下を多角的評価×枠の傾向の順）。地方139R（学んでいない日の予想）で回収率113%・大きい当たりを除くと95%
+        //   上の「来る馬と注目馬の組み合わせ」は参考として残す（kuruPlan）
+        const top1 = rows.filter(r => r.q3 != null).sort((x, y) => y.q3 - x.q3)[0] || A;
+        const nn = rows.filter(r => (r.popRank0 || 99) >= 6 && r !== top1).sort((x, y) => wq(y) - wq(x)).slice(0, 2);
+        if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番から、注目馬${nn[0].h.umaban}番・${nn[1].h.umaban}番へワイド`, bets: nn.map(n => wide(top1, n)), anchor: top1, cuts, partners: nn, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
       if ((strong0 || forced) && anchor && ana2.length === 2) {
@@ -2122,6 +2127,7 @@ function snapPred(a, blind) {
     soroi: (a.rows || []).filter(x => x.soroi).map(x => x.h.umaban),
     are: a.toshu && a.toshu.are ? a.toshu.are.n : null,
     forced: !!(a.toshu && a.toshu.forced),
+    kuruPlan: a.toshu && a.toshu.kuruPlan ? a.toshu.kuruPlan.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     sanren: a.toshu && a.toshu.sanren ? a.toshu.sanren.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     umaren: a.toshu && a.toshu.umaren ? { skip: a.toshu.umaren.skip, bets: a.toshu.umaren.bets || null } : null,
     multiBets: a.toshu && a.toshu.multiBets && a.toshu.multiBets.length ? a.toshu.multiBets.map(b => ({ type: b.type, combo: b.combo })) : null,
@@ -2286,20 +2292,21 @@ function paperTable(list) {
   const K = (...u) => u.slice().sort((a, b) => a - b).join("-"), acc = new Map();
   const add = (k, live, bets, d) => { if (!bets || !bets.length) return; const s = OiModel.settle(bets, d.race.payouts);
     for (const key of [k + "|" + (live ? "live" : "all"), ...(live ? [k + "|all"] : [])]) { const a = acc.get(key) || [0, 0, 0, 0]; a[0]++; a[1] += s.cost; a[2] += s.ret; if (s.ret) a[3]++; acc.set(key, a); } };
-  const NAMES = ["勝負ボタンで勝負にしたレースの買い目", "3連複 人気の形（1〜3番人気上位2頭×4〜7番人気上位2頭・2点）", "馬連プラン（多角1-2位・荒れる目安2つ以下）", "穴そろい（6番人気以下で調教・厩舎そろい）の複勝", "多角的評価の狙い馬の複勝", "判定の買い目（勝負・ころがし）", "注目馬の複勝（全レース・2頭）", "信頼の馬の複勝", "信頼どうしのワイド", "3連単（推定1位固定・2点）", "堅め3連複（4頭ボックス）", "（比べる用）1番人気の複勝"];
+  const NAMES = ["来る馬と注目馬の組み合わせ（参考）", "勝負ボタンで勝負にしたレースの買い目", "3連複 人気の形（1〜3番人気上位2頭×4〜7番人気上位2頭・2点）", "馬連プラン（多角1-2位・荒れる目安2つ以下）", "穴そろい（6番人気以下で調教・厩舎そろい）の複勝", "多角的評価の狙い馬の複勝", "判定の買い目（勝負・ころがし）", "注目馬の複勝（全レース・2頭）", "信頼の馬の複勝", "信頼どうしのワイド", "3連単（推定1位固定・2点）", "堅め3連複（4頭ボックス）", "（比べる用）1番人気の複勝"];
   for (const d of done) { const p = d.pred, T = p.toshu || [], live = !p.blind;
-    if (p.forced) add(NAMES[0], live, p.bets, d);
-    { const sr = p.sanren || (rePred(d) || {}).sanren; if (sr) add(NAMES[1], live && !!p.sanren, sr, d); }
-    { const um = p.umaren || (rePred(d) || {}).umaren; if (um && um.bets) add(NAMES[2], live && !!p.umaren, um.bets, d); }
-    { const so = p.soroi || (rePred(d) || {}).soroi; add(NAMES[3], live && !!p.soroi, (so || []).map(u => ({ type: "複勝", combo: String(u) })), d); }
-    add(NAMES[4], live, p.multiBets, d);
-    add(NAMES[5], live, p.bets, d);
-    add(NAMES[6], live, (p.low || []).map(l => ({ type: "複勝", combo: String(l.umaban) })), d);
+    { const kp = p.kuruPlan || (rePred(d) || {}).kuruPlan; if (kp) add(NAMES[0], live && !!p.kuruPlan, kp, d); }
+    if (p.forced) add(NAMES[1], live, p.bets, d);
+    { const sr = p.sanren || (rePred(d) || {}).sanren; if (sr) add(NAMES[2], live && !!p.sanren, sr, d); }
+    { const um = p.umaren || (rePred(d) || {}).umaren; if (um && um.bets) add(NAMES[3], live && !!p.umaren, um.bets, d); }
+    { const so = p.soroi || (rePred(d) || {}).soroi; add(NAMES[4], live && !!p.soroi, (so || []).map(u => ({ type: "複勝", combo: String(u) })), d); }
+    add(NAMES[5], live, p.multiBets, d);
+    add(NAMES[6], live, p.bets, d);
+    add(NAMES[7], live, (p.low || []).map(l => ({ type: "複勝", combo: String(l.umaban) })), d);
     const tr = T.filter(t => t.label === "信頼").sort((a, b) => b.p3 - a.p3).map(t => t.umaban);
-    add(NAMES[7], live, tr.map(u => ({ type: "複勝", combo: String(u) })), d);
-    const pr = []; for (let i = 0; i < tr.length; i++) for (let j = i + 1; j < tr.length; j++) pr.push({ type: "ワイド", combo: K(tr[i], tr[j]) }); add(NAMES[8], live, pr, d);
-    add(NAMES[9], live, p.triWin, d); if (p.triKatame) add(NAMES[10], live, p.tri, d);
-    const fav = T.find(t => t.pop === 1); if (fav) add(NAMES[11], live, [{ type: "複勝", combo: String(fav.umaban) }], d); }
+    add(NAMES[8], live, tr.map(u => ({ type: "複勝", combo: String(u) })), d);
+    const pr = []; for (let i = 0; i < tr.length; i++) for (let j = i + 1; j < tr.length; j++) pr.push({ type: "ワイド", combo: K(tr[i], tr[j]) }); add(NAMES[9], live, pr, d);
+    add(NAMES[10], live, p.triWin, d); if (p.triKatame) add(NAMES[11], live, p.tri, d);
+    const fav = T.find(t => t.pop === 1); if (fav) add(NAMES[12], live, [{ type: "複勝", combo: String(fav.umaban) }], d); }
   const cell = a => a ? `<td class="num">${a[0]}R</td><td class="num">${Math.round(100 * a[3] / a[0])}%</td><td class="num"><b>${roi(a[1], a[2])}</b></td>` : `<td class="num">-</td><td class="num">-</td><td class="num">-</td>`;
   const rows = NAMES.filter(n => acc.get(n + "|all")).map(n => `<tr><td>${esc(n)}</td>${cell(acc.get(n + "|live"))}${cell(acc.get(n + "|all"))}</tr>`).join("");
   return `<h3 style="font-size:1rem;margin:14px 0 4px">予想した馬券を全部買ったことにした成績（1点100円）</h3><div class="tablewrap"><table class="tr"><thead><tr><th rowspan="2">買い方</th><th colspan="3" class="num">発走前に予想したレース</th><th colspan="3" class="num">後から検証も含む全部</th></tr><tr><th class="num">レース</th><th class="num">的中</th><th class="num">回収率</th><th class="num">レース</th><th class="num">的中</th><th class="num">回収率</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -2790,6 +2797,11 @@ function render() {
     if (v === "ころがし" && a.toshu.rollPick) { const x = a.toshu.rollPick; bet = `${BUYONLY ? '<span class="tv-why">参考（今は買わない）：</span>' : ""}複勝　${nm(x.h.umaban)}　${rc.stake}円（${x.h.placeOdds ? x.h.placeOdds[0] + "倍〜" : "約" + x.placeOddsEst.toFixed(1) + "倍"}）`; }
     else if (v === "勝負") {
       // 勝負：軸と注目馬を先に名前で出し、そのあと券種ごとに「軸-注」「注-注」がわかる並びで出す
+      if (a.toshu.wideMain) { const nw = x => `<span class="nw">${x}</span>`, ps = a.toshu.partners.map(x => x.h.umaban), kp = a.toshu.kuruPlan, by = {};
+        if (kp) kp.bets.forEach(b => (by[b.type] ||= []).push(b.combo));
+        bet = `<div class="tv-horses">${nw("◎ " + nm(a.toshu.anchor.h.umaban) + "（多角1位）")}　${nw("注 " + ps.map(nm).join("・"))}</div>` +
+          `<div>${nw("ワイド " + a.bets.map(b => b.combo).join("・"))}　${nw('<span class="tv-sub">各100円</span>')}</div>` +
+          (kp ? `<div class="tv-lb ref">参考（表示だけ） 来る馬と注目馬の組み合わせ　${Object.entries(by).map(([t, cs]) => `${t} ${cs.join("・")}`).join("　")}</div>` : ""); } else
       if (a.toshu.kuruList) { const nw = x => `<span class="nw">${x}</span>`, K = a.toshu.kuruList.map(x => x.h.umaban), ps = a.toshu.partners.map(x => x.h.umaban), by = {};
         a.bets.forEach(b => (by[b.type] ||= []).push(b.combo));
         bet = `<div class="tv-horses">${K.length ? nw("来る " + K.map(nm).join("・")) : nw("来るの馬なし（押さえ " + nm(a.toshu.anchor.h.umaban) + "）")}　${nw("注 " + ps.map(nm).join("・"))}</div>` +
