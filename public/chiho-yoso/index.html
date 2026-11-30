@@ -697,6 +697,7 @@ details.others[open] { display: grid; gap: 10px }
     multiMinP3: 0.15,   // 狙い馬はオッズの3着内見込みがこれ以上の馬だけ（人気薄すぎる馬は外す）
     umarenPlan: true,   // 馬連プラン（多角的評価1-2位の馬連1点、荒れる目安3つ以上は見送り）。地方で試す
     jraBonus: 2,        // 地方のレースの中央所属の馬に加点（交流戦）。中央版は0
+    allShobu: true,     // 全レースを勝負にする（判定をやめて、毎回勝負の買い目を出す）
     popN: 3,            // 取捨（消し・信頼・押さえ）を決める人気馬の頭数
     triKatame: true,    // 3連の参考は「堅め3連複」（信頼2頭以上のレースで4頭ボックス）
     oldLowClass: false, // 3歳以上の未勝利・1勝・2勝クラスで、5歳以上かつ15戦以上の馬は-2（中央版で使う。11/21-22の中央で18頭中3着内1頭・見込み14%）
@@ -1316,12 +1317,13 @@ details.others[open] { display: grid; gap: 10px }
       const cutTxt = cuts.length ? `消し：${cuts.map(r => r.h.umaban + "番").join("・")}。` : "";
       // 勝負の買い目（3点・300円）：ワイド 軸－注1・軸－注2、複勝 注2。注1・注2は6番人気以下で消しでない馬を多角的評価の高い順に
       // 地方の勝負レース17R（学んでいない日の予想）で的中8R・回収率146%（一番大きい当たりを除くと99%）。前の5点は123%。注1と注2の複勝の差は偶然かもしれない
-      const ana2 = anchor ? rows.filter(r => r !== anchor && (r.popRank0 || 99) >= 6 && r.toshu !== "消し" && !r.kuzure).sort((x, y) => wq(y) - wq(x)).slice(0, 2) : [];
-      const forced = !!(race.race && race.race.forceShobu);
+      const anaPool = from => rows.filter(r => r !== anchor && (r.popRank0 || 99) >= from && r.toshu !== "消し" && !r.kuzure).sort((x, y) => wq(y) - wq(x)).slice(0, 2);
+      let ana2 = anchor ? anaPool(6) : []; if (anchor && ana2.length < 2) ana2 = anaPool(4); // 少頭数で6番人気以下に2頭いない時は4番人気以下から
+      const forced = !!(race.race && race.race.forceShobu) || !!cfg.allShobu;
       if ((strong0 || forced) && anchor && ana2.length === 2) {
         const [n1, n2] = ana2, bets = [wide(anchor, n1), wide(anchor, n2), place(n2)];
         const aw = `${anchor.h.umaban}番（${anchor.popRank}番人気・${anchor.toshu === "信頼" ? "信頼" : anchor.kuru || anchor.toshu}）`;
-        if (!strong0) return { verdict: "勝負", forced: true, reason: `勝負ボタン：${anchor.h.umaban}番（${anchor.popRank}番人気・${anchor.toshu === "信頼" ? "信頼" : anchor.kuru || anchor.toshu}）を軸に、注目馬${n1.h.umaban}番・${n2.h.umaban}番へワイド2点と${n2.h.umaban}番の複勝`, bets, anchor, cuts, partners: ana2, rollPick: null };
+        if (!strong0) return { verdict: "勝負", forced: !cfg.allShobu, reason: `${cfg.allShobu ? cutTxt : "勝負ボタン："}${anchor.h.umaban}番（${anchor.popRank}番人気・${anchor.toshu === "信頼" ? "信頼" : anchor.kuru || anchor.toshu}）を軸に、注目馬${n1.h.umaban}番・${n2.h.umaban}番へワイド2点と${n2.h.umaban}番の複勝`, bets, anchor, cuts, partners: ana2, rollPick: null };
         return { verdict: "勝負", reason: `${popular.filter(r => r.popRank === 2 && r.toshu === "消し").map(r => `${r.h.umaban}番（${r.popRank}番人気）`).join("・")}が消し。${aw}を軸に、注目馬${n1.h.umaban}番・${n2.h.umaban}番へワイド2点と${n2.h.umaban}番の複勝`, bets, anchor, cuts, partners: ana2, rollPick: null };
       }
       if (rollPick) return { verdict: "ころがし", reason: `${cutTxt}信頼の${rollPick.h.umaban}番（${rollPick.popRank}番人気・複勝${rollPick.h.placeOdds ? rollPick.h.placeOdds[0] : "約" + plo(rollPick).toFixed(1)}倍）の複勝を転がす`, bets: [place(rollPick)], anchor: rollPick, cuts, partners: [], rollPick };
@@ -1360,7 +1362,12 @@ details.others[open] { display: grid; gap: 10px }
       if (T3.length === 3 && T3.every(r => r.q3 != null) && T3.reduce((t, r) => t + r.q3, 0) < 0.9 * T3.reduce((t, r) => t + r.p3m, 0)) list.push("上位3頭の多角的評価がオッズより1割以上低い");
       if (popular.length >= 3 && popular.every(r => r.kuru === "危ない")) list.push("上位3頭が全部「危ない」");
       toshu.are = { n: list.length, list }; }
-    // 先行力・末脚力（レース内の順位）
+    // 競馬ブックの「ポイント」（記者の短い評価）から、強気・弱気を判定する（表示と記録だけ。予想の数字にはまだ入れない）
+    rows.forEach(r => { const t = r.h.point || ""; if (!t) { r.pointTone = null; return; }
+      const pos = /Ｖ争い|V争い|Ｖ候補|勝ち負け|警戒|要注目|軽視不可|侮れない|勢いに注意|強襲|躍進|主役|有力|逆転|首位|本命|中心|上位争い|好勝負|圏内|チャンス|今度こそ|終止符|好調キープ/.test(t);
+      const neg = /静観|頭打ち|入着まで|苦戦|明らかに長い|課題|厳しい|苦しい|割引|疑問|大きな壁|足りない|ひと息|一息|今ひとつ|今一つ|物足り|見劣|強調できない/.test(t);
+      r.pointTone = pos && !neg ? "強気" : neg && !pos ? "弱気" : "どちらとも"; });
+  // 先行力・末脚力（レース内の順位）
     //  先行力：過去走の1コーナーの位置（頭数で割った前からの位置）の平均。展開予想があれば半分ずつ混ぜる。どちらも無ければ脚質の印
     //  末脚力：過去走の上がり3F。距離で変わるので、このレースの全馬の過去走から「距離ごとの平均的な上がり」を直線で出し、それより何秒速いかの平均。
     //          位置を上げてゴールした分（1コーナーの位置−着順）も少し足す
@@ -1704,6 +1711,12 @@ details.others[open] { display: grid; gap: 10px }
         if (h) h.stable_comment = { mark: m[1], text: m[3].trim() };
       }
     } }; readCmt();
+    // 「ポイント」（記者の短い評価）：「1\tサンディエゴ」の次の行が評価の文
+    const iPt = findSection(t, "ポイント", x => /^\d+\t[^\t]+$/.test(x));
+    const readPt = () => { if (iPt < 0) return; const end = [iTrn, iCmt, iRes].filter(i => i > iPt).sort((a, b) => a - b)[0] || t.length;
+      for (let i = iPt; i < end; i++) { const m = t[i].match(/^(\d+)\t([^\t]+)$/); if (!m) continue; const h = horses.find(x => x.name === m[2].trim()); const nx = (t[i + 1] || "").trim();
+        if (h && nx && !/^\d+$/.test(nx) && !/\t/.test(nx) && !/^[◎○△▲☆]|【|――/.test(nx)) h.point = nx; } };
+    readPt();
     if (iRes > 0) {
       for (let i = iRes; i < t.length; i++) {
         const h = horses.find(x => x.name === t[i] && !x.result);
@@ -1767,7 +1780,7 @@ details.others[open] { display: grid; gap: 10px }
           last3: [], debut: false, visitor: false, transfer_first: false, training: "", stable_comment: { mark: "", text: "" }, noPast: true });
       }
       // 出走表から馬の一覧を作った時は、同じく貼った調教・厩舎の話をここで馬につなぎ直す（過去走が無い中央のまとめて貼りなど）
-      if (horses.length) { if (iTrn > 0) readTraining(t, iTrn, iCmt > iTrn ? iCmt : t.length, horses); readCmt(); }
+      if (horses.length) { if (iTrn > 0) readTraining(t, iTrn, iCmt > iTrn ? iCmt : t.length, horses); readCmt(); readPt(); }
     }
     // 直前の出馬表（馬体重・最終オッズ・本紙印のページ）：馬名のすぐ後ろに「509(+3)」「30.2」「10人気」が並ぶ
     // 中央の前日などは単勝が「(予測)」＝競馬ブックの予想オッズ。本当のオッズではないので predOdds に入れる（仮予想に使う）
@@ -2232,7 +2245,7 @@ function renderPaper(a, order) {
       <div class="cell c-tk">${tk ? esc(tk) : "&nbsp;"}${g ? `<br><span style="font-size:10.5px">格付${g.rank}位(${g.grade})</span>` : ""}${h.tenkai ? `<br><span style="font-size:10.5px">展開:${esc(h.tenkai.group)}</span>` : ""}${x.senkoVRank || x.matsuVRank ? `<br><span style="font-size:10.5px" title="先行力：過去走の1コーナーの位置（と展開予想）／末脚力：過去走の上がり3F（距離をそろえて比べる）と、位置を上げた分">先行${x.senkoVRank ? x.senkoVRank + "位" : "－"}・末脚${x.matsuVRank ? x.matsuVRank + "位" : "－"}</span>` : ""}</div>
       <div class="cell c-tr">${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
       ${past}
-      <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}</div>
+      <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point.length > 60 ? h.point.slice(0, 60) + "…" : h.point)}` : ""}</div>
     </div>`; }).join("");
   const lab = `<div class="lab"><div class="h-waku">馬番</div><div class="h-mark">印</div><div class="h-name">馬名</div><div class="h-info">騎手</div><div class="h-odds">単勝</div><div class="h-tk">取捨</div><div class="h-tr">特性</div><div class="h-past">前走</div><div class="h-past">二走前</div><div class="h-past">三走前</div><div class="h-cm">調教・厩舎</div></div>`;
   $("#paper").innerHTML = lab + cols;
@@ -2316,6 +2329,8 @@ function theoryTable(list) {
       if (age === 4 || age === 5) A("4〜5歳"); if (h.apprentice) A("減量騎手");
       if (L && L.pop && L.finish - L.pop >= 3) A("前走で人気より3着以上負けた");
       if (mixed && /牝/.test(h.sex_age || "")) A("牡馬との混合戦の牝馬");
+      if (h.point) { const pt = h.point, pos = /Ｖ争い|V争い|Ｖ候補|勝ち負け|警戒|要注目|軽視不可|侮れない|勢いに注意|強襲|躍進|主役|有力|逆転|首位|本命|中心|上位争い|好勝負|圏内|チャンス|今度こそ|終止符|好調キープ/.test(pt), neg = /静観|頭打ち|入着まで|苦戦|明らかに長い|課題|厳しい|苦しい|割引|疑問|大きな壁|足りない|ひと息|一息|今ひとつ|今一つ|物足り|見劣|強調できない/.test(pt);
+        if (pos && !neg) { A("ポイント（記者）が強気"); if (rank[i] >= 6) A("6番人気以下でポイントが強気"); } if (neg && !pos) { A("ポイント（記者）が弱気"); if (rank[i] <= 3) A("上位3人気でポイントが弱気"); } }
       if (h.result.bw_diff != null && h.result.bw_diff >= 8) A("馬体重+8kg以上");
       if (/以上/.test(R.name || "") && /未勝利|1勝|2勝/.test(R.name || "") && age >= 5 && starts >= 15) A("下のクラスに長くいる古馬（5歳以上・15戦以上）");
       OiModel.traits(h, R).forEach(t => A(`特性：${t.name}（${t.color === "blue" ? "青" : "赤"}）`));
@@ -2790,7 +2805,7 @@ function render() {
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${esc(v)}</span><span class="tv-amt">${total}円</span></div>
-      <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
+      <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
   const tr = a.tri ? [...a.tri.trifecta, ...a.tri.trio] : [];
   const rough = a.tri ? Math.min(99, Math.round(a.tri.roughness * 100)) : 0;
@@ -2851,7 +2866,7 @@ function render() {
       <td><input class="bw" type="number" step="1" id="bw-${h.umaban}" data-u="${h.umaban}" value="${h.bw_diff_input ?? ""}" placeholder="±kg" aria-label="${esc(h.name)}の馬体重増減"></td>
       ${hasRes ? `<td class="fin${fin === 1 ? " w" : ""}">${fin}</td>` : ""}
     </tr>`);
-    if (open.has(h.umaban)) rows.push(`<tr class="det"><td colspan="${hasRes ? 12 : 11}">${x.multiParts ? `${x.h2h && x.h2h.length ? `<div class="reasons"><b>対戦成績</b>（同じレースを走った馬）：${x.h2h.map(v => `<span class="${v.won ? "pos" : "neg"}">${v.won ? "先着" : "負け"}</span> ${v.umaban} ${esc(v.name)}（今回${v.pop}番人気）${esc(v.venue)} ${esc(v.date)} ${v.dist}m ${v.me}着 vs ${v.him}着`).join("<br>")}</div>` : ""}${x.wakuNote ? `<div class="reasons"><b>枠</b>：${esc(x.wakuNote)}（注目馬を選ぶ時に使用）</div>` : ""}${x.wkCmp ? `<div class="reasons"><b>前回の追い切りと比べて</b>：${esc(x.wkCmp.text)}${x.wkCmp.prevGood === true ? "・前走は好走" : x.wkCmp.prevGood === false ? "・前走は凡走" : ""}</div>` : ""}${x.qw != null ? `<div class="reasons"><b>1着の見込み（学び中）</b>：${pct(x.qw)}（オッズからは${pct(x.pm)}）</div>` : ""}<div class="reasons"><b>多角的評価の内訳</b><span class="ex">（オッズ以外の見方。プラス＝オッズより来やすい）</span>：${Object.entries(x.multiParts).sort((p, q) => q[1] - p[1]).map(([g, v]) => `${esc(g)} <b class="${v > 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${v.toFixed(2)}</b>`).join("　") || "特になし"}</div>` : ""}<div class="reasons">${x.reasons.length ? x.reasons.map(([k, v]) =>
+    if (open.has(h.umaban)) rows.push(`<tr class="det"><td colspan="${hasRes ? 12 : 11}">${x.multiParts ? `${x.h2h && x.h2h.length ? `<div class="reasons"><b>対戦成績</b>（同じレースを走った馬）：${x.h2h.map(v => `<span class="${v.won ? "pos" : "neg"}">${v.won ? "先着" : "負け"}</span> ${v.umaban} ${esc(v.name)}（今回${v.pop}番人気）${esc(v.venue)} ${esc(v.date)} ${v.dist}m ${v.me}着 vs ${v.him}着`).join("<br>")}</div>` : ""}${h.point ? `<div class="reasons"><b>ポイント（記者）</b>：${x.pointTone ? `<b>${esc(x.pointTone)}</b>　` : ""}${esc(h.point)}</div>` : ""}${x.wakuNote ? `<div class="reasons"><b>枠</b>：${esc(x.wakuNote)}（注目馬を選ぶ時に使用）</div>` : ""}${x.wkCmp ? `<div class="reasons"><b>前回の追い切りと比べて</b>：${esc(x.wkCmp.text)}${x.wkCmp.prevGood === true ? "・前走は好走" : x.wkCmp.prevGood === false ? "・前走は凡走" : ""}</div>` : ""}${x.qw != null ? `<div class="reasons"><b>1着の見込み（学び中）</b>：${pct(x.qw)}（オッズからは${pct(x.pm)}）</div>` : ""}<div class="reasons"><b>多角的評価の内訳</b><span class="ex">（オッズ以外の見方。プラス＝オッズより来やすい）</span>：${Object.entries(x.multiParts).sort((p, q) => q[1] - p[1]).map(([g, v]) => `${esc(g)} <b class="${v > 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${v.toFixed(2)}</b>`).join("　") || "特になし"}</div>` : ""}<div class="reasons">${x.reasons.length ? x.reasons.map(([k, v]) =>
       `<span class="${v > 0 ? "pos" : "neg"}">${esc(k)} ${v > 0 ? "+" : ""}${v}</span>`).join("") : "<span>補正なし（市場の評価どおり）</span>"}</div></td></tr>`);
   }
   for (const h of scratched) rows.push(`<tr class="scr"><td></td><td><span class="ub">${h.umaban}</span></td><td><div class="nm">${esc(h.name)}</div><div class="sub">取消・除外</div></td><td colspan="${hasRes ? 9 : 8}"></td></tr>`);
@@ -2893,11 +2908,11 @@ function parseNow() {
 // 結果ページかどうか：「払戻金」か、「着差」だけの見出し行。厩舎の話の「着差以上に強い競馬」などで結果と間違えないように
 const isResultPage = t => /払戻金|(?:^|\n)\s*着\s*差\s*(?:\n|$)/.test(t);
 const KINDS = [["出馬表", t => /(?:^|\n)\s*(牡|牝|セン?)\d{1,2}\s*(?:\n|$)|逃\d+先\d+差\d+追\d+/.test(t)], ["見出し", t => /\d+回\S+?\d+日目/.test(t) && !/逃\d+先\d+差\d+追\d+/.test(t)], ["調教", t => /\n\s*\d+\t[^\t\n]+\t[^\t\n]+\t?(→|↗|↘)/.test(t)],
-  ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["レース結果", isResultPage]];
+  ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t)], ["ポイント", t => /ポイント\s*\n\s*枠\s*\n\s*番\t馬\s*\n\s*番\t馬\s*名\s*\n\s*ポイント/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["レース結果", isResultPage]];
 // 「1R ２歳未勝利」、または中央のスマホの出馬表「09：45\t福島」の次の行の「1」
 const raceNo = t => { const m = t.match(/(?:^|\n)[ \t\u3000]*(\d{1,2})R[ \t\u3000]+\S/) || t.match(/(?:^|\n)\d{1,2}[：:]\d{2}\t(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)[ \t]*\r?\n[ \t]*(\d{1,2})[ \t]*(?:\r?\n|$)/); return m ? m[1] : null; };
 // 項目ごとの貼り付けボタン。押した項目の欄だけ出す
-const SLOTS = [["出馬表", "過去走（能力表）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["レース結果", "結果"]];
+const SLOTS = [["出馬表", "過去走（能力表）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["ポイント", "ポイント（記者）"], ["レース結果", "結果"]];
 let slotKind = null;
 function chips() {
   const have = new Set(pages.flatMap(p => p.kinds));
