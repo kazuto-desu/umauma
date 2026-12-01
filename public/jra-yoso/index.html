@@ -2856,6 +2856,8 @@ function render() {
   if (a.toshu && a.toshu.sanren && !OiModel.CFG.allShobu) extra.push(...a.toshu.sanren.bets.map(b => ({ ...b, note: APPC.kind !== "jra" ? "参考：3連複（人気の形）" : "3連複（人気の形）" })));
   if (a.toshu && a.toshu.umaren && a.toshu.umaren.bets) extra.push(...a.toshu.umaren.bets.map(b => ({ ...b, note: OiModel.CFG.allShobu ? "参考：馬連プラン" : "馬連プラン" })));
   if (a.toshu && a.toshu.multiBets && !OiModel.CFG.allShobu) extra.push(...a.toshu.multiBets.map(b => ({ ...b, note: APPC.kind !== "jra" ? "参考：狙い馬（多角的評価）" : "狙い馬（多角的評価）" })));
+  // 上の大きい欄（#topv）に馬券ごとの買い目を出している時は、下の判定と買い目のカードは同じ内容なので出さない
+  { const dup = !!(a.toshu && a.toshu.wideMain); $("#verdict").hidden = dup; $("#bets").hidden = dup; }
   $("#bets").innerHTML = a.bets.map(b => betCard(isRoll && b.type === "複勝" ? { ...b, amt: rc.stake, ...(APPC.kind !== "jra" ? { note: "参考（今は買わない）：ころがし" } : {}) } : b)).join("") + extra.map(betCard).join("");
   // いちばん上の判定（大きく）：判定・金額・買う馬券を1〜2行で
   {
@@ -3222,6 +3224,7 @@ $("#go").addEventListener("click", parseNow);
 function resetRace() {
   pages = []; current = null; $("#src").value = ""; chips(); updDel(); setSave(""); $("#tb").innerHTML = ""; $("#bets").innerHTML = ""; $("#head").innerHTML = ""; $("#msg").textContent = "";
   $("#topv").hidden = true;
+  $("#verdict").hidden = false; $("#bets").hidden = false;
   $("#verdict").className = "verdict skip"; $("#verdict").innerHTML = `<span class="v">待機中</span><span class="why">新しいレースの出馬表を貼ってください。</span><span class="amt"></span>`;
   renderRaceBar();
 }
@@ -3229,7 +3232,7 @@ $("#reset").addEventListener("click", () => switchRace(""));
 $("#topv").addEventListener("click", e => {
   if (e.target && e.target.id === "forceBtn") { e.stopPropagation(); if (!current) return; current.race.forceShobu = !current.race.forceShobu; if (!current.race.forceShobu) delete current.race.forceShobu;
     render(); scheduleSave(); const a = lastA; if (current.race.forceShobu && a && a.toshu && !a.toshu.forced && a.toshu.verdict !== "勝負") { $("#msg").textContent = "勝負にできませんでした（軸か、6番人気以下の注目馬が2頭そろいません）。"; $("#msg").className = "msg err"; } return; }
-  $("#verdict").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  ($("#verdict").hidden ? $("#head") : $("#verdict")).scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("#racebar").addEventListener("click", e => { const b = e.target.closest("button[data-race]"); if (b) switchRace(b.dataset.race); });
 $("#sample").addEventListener("click", () => { loadSample(); renderRaceBar(); });
 $("#front").addEventListener("change", render);
