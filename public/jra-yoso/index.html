@@ -700,6 +700,7 @@ details.others[open] { display: grid; gap: 10px }
     umarenPlan: true,   // 馬連プラン（多角的評価1-2位の馬連1点、荒れる目安3つ以上は見送り）。地方で試す
     jraBonus: 2,        // 地方のレースの中央所属の馬に加点（交流戦）。中央版は0
     allShobu: true,     // 全レースを勝負にする（判定をやめて、毎回勝負の買い目を出す）
+    betTypes: ["ワイド", "馬単", "3連複", "3連単"], // 推奨する券種（ユーザーの判断で単勝・複勝を外し、記録152Rで回収率100%を超えた券種だけ。馬連は90%で外す）。割安な馬が足りない時の代わりの買い方（回収率が低い）は出さない
     popN: 3,            // 取捨（消し・信頼・押さえ）を決める人気馬の頭数
     triKatame: true,    // 3連の参考は「堅め3連複」（信頼2頭以上のレースで4頭ボックス）
     oldLowClass: false, // 3歳以上の未勝利・1勝・2勝クラスで、5歳以上かつ15戦以上の馬は-2（中央版で使う。11/21-22の中央で18頭中3着内1頭・見込み14%）
@@ -1381,12 +1382,12 @@ details.others[open] { display: grid; gap: 10px }
           { type: "複勝", note: "多角1位", bets: [place(q1)] },
           { type: "ワイド", note: "多角1位→注目馬2頭", bets: nn.map(n => wide(top1, n)) },
           ...(lv2.length === 2 ? [{ type: "馬連", note: "多角1位－4番人気以下の割安2頭", bets: lv2.map(x => umaren(q1, x)) }, { type: "馬単", note: "多角1位→4番人気以下の割安2頭", bets: lv2.map(x => umatan(q1, x)) }]
-            : q2 ? [{ type: "馬連", note: "多角1位－2位", bets: [umaren(q1, q2)] }, { type: "馬単", note: "多角1位→2位", bets: [umatan(q1, q2)] }] : []),
+            : q2 ? [{ type: "馬連", note: "多角1位－2位", bets: [umaren(q1, q2)], fb: true }, { type: "馬単", note: "多角1位→2位", bets: [umatan(q1, q2)], fb: true }] : []),
           ...(lv3.length === 3 ? [{ type: "3連複", note: "多角1位－4番人気以下の割安3頭（3点）", bets: [[0, 1], [0, 2], [1, 2]].map(([i, j]) => trio([q1, lv3[i], lv3[j]])) }]
-            : q2 && mid.length === 2 ? [{ type: "3連複", note: "多角1・2位×4〜7番人気の上位2頭", bets: mid.map(m => trio([q1, q2, m])) }] : []),
+            : q2 && mid.length === 2 ? [{ type: "3連複", note: "多角1・2位×4〜7番人気の上位2頭", bets: mid.map(m => trio([q1, q2, m])), fb: true }] : []),
           ...(o3.length === 3 ? [{ type: "3連単", note: "多角1位→（2位・割安2頭）の流し6点", bets: o3.flatMap(x => o3.filter(y => y !== x).map(y => tri3(q1, x, y))) }]
-            : q3r ? [{ type: "3連単", note: "多角1位→2位→3位／1位→3位→2位", bets: [tri3(q1, q2, q3r), tri3(q1, q3r, q2)] }] : []),
-        ];
+            : q3r ? [{ type: "3連単", note: "多角1位→2位→3位／1位→3位→2位", bets: [tri3(q1, q2, q3r), tri3(q1, q3r, q2)], fb: true }] : []),
+        ].filter(t => !cfg.betTypes || (cfg.betTypes.includes(t.type) && !t.fb));
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
