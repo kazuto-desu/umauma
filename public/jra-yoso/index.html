@@ -328,7 +328,7 @@ body:not(.showEx) .ex { display: none !important }
 .topv .tv-types { display: grid; gap: 8px 16px; font-size: .95rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 4px }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
 .topv .tvt-tree { font-size: 1.25rem; font-weight: 700; line-height: 1.3 }
-.tcol { display: inline-flex; flex-direction: column } .trow { display: inline-flex; align-items: flex-start } .tk { white-space: nowrap; padding-right: 2px }
+.tcol { display: inline-flex; flex-direction: column } .trow { display: inline-flex; align-items: flex-start } .tk { white-space: nowrap; padding-right: 2px } .tk.thit { background: #ffe14d; color: #1b1b1b; border-radius: 6px; padding: 0 6px; margin: 1px 0 } .tk.thit small { font-size: .7em; font-weight: 800 }
 .bet.extra { border-style: dashed }
 .sub.mv { color: #c4161c; font-weight: 700 }
 .topv .tv-lb { font-size: .95rem; margin-top: 4px; font-weight: 600 }
@@ -2752,12 +2752,16 @@ function renderInfoFx(a, waiting) {
 let lastA = null;
 // 馬券を「①→②／　→③」のように、軸から相手へ枝分かれする形で出す（同じ頭の買い目をまとめる）
 const circ = u => u >= 1 && u <= 20 ? String.fromCharCode(0x2460 + u - 1) : `(${u})`;
-function betTree(t, ax) {
-  const ord = /馬単|3連単/.test(t.type), sep = ord ? "→" : "－";
-  const seqs = t.bets.map(b => { let s = String(b.combo).split(ord ? "→" : "-").map(Number); if (!ord && s.includes(ax)) s = [ax, ...s.filter(u => u !== ax)]; return s; });
+// pays（払戻）があれば、的中した買い目を色で目立たせて配当を横に出す
+function betTree(t, ax, pays) {
+  const ord = /馬単|3連単/.test(t.type), sep = ord ? "→" : "－", hitAt = new Map();
+  const seqs = t.bets.map(b => { let s = String(b.combo).split(ord ? "→" : "-").map(Number); if (!ord && s.includes(ax)) s = [ax, ...s.filter(u => u !== ax)];
+    if (pays) { const key = ord ? String(b.combo).replace(/→/g, "-") : b.combo, p = (pays[b.type] || []).find(x => x[0] === key); if (p) hitAt.set(s.join("-"), p[1]); }
+    return s; });
   const build = list => { const m = new Map(); list.forEach(s => { if (!m.has(s[0])) m.set(s[0], []); if (s.length > 1) m.get(s[0]).push(s.slice(1)); }); return [...m].map(([k, rest]) => ({ k, ch: rest.length ? build(rest) : [] })).sort((x, y) => x.k - y.k); };
-  const html = (nodes, first) => `<span class="tcol">${nodes.map(n => `<span class="trow"><span class="tk">${first ? "" : sep}${circ(n.k)}</span>${n.ch.length ? html(n.ch, false) : ""}</span>`).join("")}</span>`;
-  return html(build(seqs), true);
+  const html = (nodes, first, path) => `<span class="tcol">${nodes.map(n => { const ps = [...path, n.k], hv = !n.ch.length ? hitAt.get(ps.join("-")) : null;
+    return `<span class="trow"><span class="tk${hv ? " thit" : ""}">${first ? "" : sep}${circ(n.k)}${hv ? `<small> 的中${hv.toLocaleString()}円</small>` : ""}</span>${n.ch.length ? html(n.ch, false, ps) : ""}</span>`; }).join("")}</span>`;
+  return html(build(seqs), true, []);
 }
 function render() {
   if (!current) return;
@@ -2855,7 +2859,7 @@ function render() {
       if (a.toshu.wideMain) { const nw = x => `<span class="nw">${x}</span>`, ps = a.toshu.partners.map(x => x.h.umaban), kp = a.toshu.kuruPlan, by = {};
         if (kp) kp.bets.forEach(b => (by[b.type] ||= []).push(b.combo));
         bet = `<div class="tv-horses">${nw("◎ " + nm(a.toshu.anchor.h.umaban) + "（多角1位）")}　${nw("注 " + ps.map(nm).join("・"))}${a.toshu.myomi ? "　" + nw("☆ " + nm(a.toshu.myomi.h.umaban) + "（妙味・" + a.toshu.myomi.popRank0 + "番人気）") : ""}</div>` +
-          `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.length * 100}円</span></div><div class="tvt-tree">${betTree(t, a.toshu.anchor && a.toshu.anchor.h.umaban)}</div></div>`).join("")}</div>` +
+          `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.length * 100}円</span></div><div class="tvt-tree">${betTree(t, a.toshu.anchor && a.toshu.anchor.h.umaban, pays)}</div></div>`).join("")}</div>` +
           (a.toshu.pre ? `<div class="tv-why">買い目は発走前に出したものです（結果を入れても変わりません）</div>` : "") + (kp ? `<div class="tv-lb ref">参考（表示だけ） 来る馬と注目馬の組み合わせ　${Object.entries(by).map(([t, cs]) => `${t} ${cs.join("・")}`).join("　")}</div>` : ""); } else
       if (a.toshu.kuruList) { const nw = x => `<span class="nw">${x}</span>`, K = a.toshu.kuruList.map(x => x.h.umaban), ps = a.toshu.partners.map(x => x.h.umaban), by = {};
         a.bets.forEach(b => (by[b.type] ||= []).push(b.combo));
