@@ -2283,8 +2283,37 @@ function rating(hs, race) {
   const vs = hs.map(h => [h.umaban, val(h)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
   const out = {}; vs.forEach(([u], i) => out[u] = { rank: i + 1, grade: i === 0 ? "S" : i <= 2 ? "A" : i <= 5 ? "B" : "C" }); return out;
 }
+// 騎手×脚質（新聞に出すだけ・予想には使わない）：記録したレース（結果つき）で、その騎手がその脚質の馬に乗った時、
+// 単勝オッズから見た3着内の見込みより来ているか。脚質は過去走の最初のコーナーの位置（前3割以内＝先行、後ろ4割＝差し）
+const jkStyleOf = h => { const L = (h.last3 || []).filter(q => q && q.venue !== "調教試験" && q.passing && q.passing.length && q.field); if (!L.length) return null;
+  const pos = L.reduce((s, q) => s + (q.passing[0] - 1) / Math.max(1, q.field - 1), 0) / L.length; return pos <= 0.3 ? "先行" : pos >= 0.6 ? "差し" : "中団"; };
+const jsDoc = new Map();
+function jockeyStyle() {
+  const m = {};
+  for (const [id, d] of docs) { if (!d.hasResult || !d.race) continue;
+    let rows = jsDoc.get(id);
+    if (!rows || rows.at !== d.race) {
+      const hs = d.race.horses.filter(h => !h.scratched && h.odds > 0 && h.result && h.result.finish); rows = []; rows.at = d.race;
+      if (hs.length >= 5) {
+        let L3 = {}; const pg = (d.pages || []).filter(p => !(p.kinds || []).includes("レース結果"));
+        if (pg.length && hs.some(h => !jkStyleOf(h))) try { OiParser.parse(unlink(pg.map(p => p.text).join("\n地方競馬Topへ\n"))).horses.forEach(z => { L3[z.name] = z.last3; }); } catch (e) {}
+        const inv = hs.map(h => 1 / h.odds), s = inv.reduce((a, b) => a + b, 0), p3 = OiModel.placeProbs(inv.map(v => v / s));
+        hs.forEach((h, i) => { const st = jkStyleOf(h) || jkStyleOf({ last3: L3[h.name] }), jk = (h.jockey || "").trim(); if (st && jk) rows.push([jk + "|" + st, h.result.finish <= 3 ? 1 : 0, p3[i]]); });
+      }
+      jsDoc.set(id, rows);
+    }
+    rows.forEach(([k, y, p]) => { const g = m[k] ||= { n: 0, y: 0, p: 0 }; g.n++; g.y += y; g.p += p; });
+  }
+  return m;
+}
+function jockeyStyleTag(h, m) {
+  const st = jkStyleOf(h), jk = (h.jockey || "").trim(), g = st && jk && m[jk + "|" + st]; if (!g || g.n < 4) return "";
+  const r = (g.y + 2) / (g.p + 2), lab = `${g.y}/${g.n}頭・見込み${g.p.toFixed(1)}頭`;
+  return r >= 1.25 ? `<span class="tr-blue" title="${esc(jk)}が${st}の馬で ${lab}">騎手◎${st} ${g.y}/${g.n}</span>` : r <= 0.75 ? `<span class="tr-red" title="${esc(jk)}が${st}の馬で ${lab}">騎手×${st} ${g.y}/${g.n}</span>` : "";
+}
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
+  const JS = jockeyStyle();
   const rk = rating(hs, r), sortedOdds = a.rows.slice().sort((p, q) => p.h.odds - q.h.odds), popOf = x => sortedOdds.indexOf(x) + 1;
   const C = u => String.fromCharCode(0x2460 + u - 1);
   const cols = hs.slice().sort((p, q) => p.umaban - q.umaban).map(h => {
@@ -2302,7 +2331,7 @@ function renderPaper(a, order) {
       <div class="cell c-info">${esc(h.sex_age || "")} ${h.weight || ""}<br><b>${esc(h.jockey || "")}</b>${h.apprentice ? esc(h.apprentice) : ""}<br><span style="font-size:10.5px">${esc(h.trainer || "")}${h.bw_diff_input != null ? ` ${h.bw_diff_input > 0 ? "+" : ""}${h.bw_diff_input}kg` : ""}</span></div>
       <div class="cell c-odds"><b>${h.odds ?? (x.pseudo ? "(" + x.pseudo + ")" : "-")}</b>${pop ? `<span style="font-size:10.5px">倍 ${pop}人</span>` : ""}<br><span style="font-size:10.5px">多角 ${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "-"}${x.value ? `（×${x.value.toFixed(1)}）` : ""}</span>${(a.toshu.multiPicks || []).includes(x) ? `<br><b style="color:#c4161c">狙い</b>` : ""}${x.soroi ? `<br><b style="color:#c4161c">穴そろい</b>` : ""}</div>
       <div class="cell c-tk">${tk ? esc(tk) : "&nbsp;"}${g ? `<br><span style="font-size:10.5px">格付${g.rank}位(${g.grade})</span>` : ""}${h.tenkai ? `<br><span style="font-size:10.5px">展開:${esc(h.tenkai.group)}</span>` : ""}${x.senkoVRank || x.matsuVRank ? `<br><span style="font-size:10.5px" title="先行力：過去走の1コーナーの位置（と展開予想）／末脚力：過去走の上がり3F（距離をそろえて比べる）と、位置を上げた分">先行${x.senkoVRank ? x.senkoVRank + "位" : "－"}・末脚${x.matsuVRank ? x.matsuVRank + "位" : "－"}</span>` : ""}</div>
-      <div class="cell c-tr">${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
+      <div class="cell c-tr">${jockeyStyleTag(h, JS)}${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
       ${past}
       <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point.length > 60 ? h.point.slice(0, 60) + "…" : h.point)}` : ""}</div>
     </div>`; }).join("");
