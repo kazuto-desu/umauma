@@ -1373,6 +1373,8 @@ details.others[open] { display: grid; gap: 10px }
         // 回収率重視の相手：4番人気以下で3着内の見込み15%以上の中から、オッズより評価が高い順（割安）。地方140R（学んでいない日の予想）で馬連66→100%・馬単77→108%・3連複87→115%・3連単62→113%（大きい当たり頼みの面あり）
         const lv = rows.filter(r => r !== q1 && (r.popRank0 || 99) >= 4 && r.q3 != null && r.q3 >= 0.15).sort((x, y) => (y.value || 0) - (x.value || 0)), lv2 = lv.slice(0, 2), lv3 = lv.slice(0, 3);
         const o3 = q2 ? [...new Set([q2, ...lv2])] : [];
+        // 妙味馬（表示だけ・馬券は増やさない）：4番人気以下で3着内の見込み20%以上の中で、オッズより評価が一番高い馬。地方137R（学んでいない日の予想）で3着内29%・平均5.5番人気・複勝回収79%（4番人気以下全体は約70%）
+        const myomi = rows.filter(r => r !== q1 && (r.popRank0 || 99) >= 4 && r.q3 != null && r.q3 >= 0.2).sort((x, y) => (y.value || 0) - (x.value || 0))[0] || null;
         const umatan = (x, y) => ({ type: "馬単", combo: `${x.h.umaban}→${y.h.umaban}` });
         const byType = [
           { type: "単勝", note: "多角1位", bets: [{ type: "単勝", combo: `${q1.h.umaban}`, p: q1.p, odds: q1.h.odds, ev: q1.p * q1.h.odds }] },
@@ -1385,7 +1387,7 @@ details.others[open] { display: grid; gap: 10px }
           ...(o3.length === 3 ? [{ type: "3連単", note: "多角1位→（2位・割安2頭）の流し6点", bets: o3.flatMap(x => o3.filter(y => y !== x).map(y => tri3(q1, x, y))) }]
             : q3r ? [{ type: "3連単", note: "多角1位→2位→3位／1位→3位→2位", bets: [tri3(q1, q2, q3r), tri3(q1, q3r, q2)] }] : []),
         ];
-        if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
+        if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
       if ((strong0 || forced) && anchor && ana2.length === 2) {
@@ -1478,6 +1480,7 @@ details.others[open] { display: grid; gap: 10px }
     rows.forEach(r => r.mark = "");
     if (toshu.anchor) toshu.anchor.mark = "◎";
     lowPicks.forEach(r => { if (!r.mark) r.mark = "注"; }); // 注目馬は買い目に入らないレースでも印を付ける
+    if (toshu.myomi && (!toshu.myomi.mark || toshu.myomi.mark === "注")) toshu.myomi.mark = "☆"; // 妙味馬
     toshu.cuts.forEach(r => { if (!r.mark) r.mark = "✕"; });
     byP.filter(r => !r.mark).slice(0, 3).forEach((r, i) => r.mark = ["○", "▲", "△"][i]);
     return { rows, byP, ana, fav, verdict, reason, bets, cfg, longshots, popular, lowPicks, placePick, course, frontBias, tri, toshu, chuana };
@@ -2148,6 +2151,7 @@ function snapPred(a, blind) {
     soroi: (a.rows || []).filter(x => x.soroi).map(x => x.h.umaban),
     are: a.toshu && a.toshu.are ? a.toshu.are.n : null,
     forced: !!(a.toshu && a.toshu.forced),
+    myomi: a.toshu && a.toshu.myomi ? a.toshu.myomi.h.umaban : null,
     byType: a.toshu && a.toshu.byType ? a.toshu.byType.map(t => ({ type: t.type, bets: t.bets.map(b => ({ type: b.type, combo: b.combo })) })) : null,
     kuruPlan: a.toshu && a.toshu.kuruPlan ? a.toshu.kuruPlan.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     sanren: a.toshu && a.toshu.sanren ? a.toshu.sanren.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
@@ -2288,7 +2292,7 @@ function renderPaper(a, order) {
         <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
         <div class="s">${q.margin != null ? (q.margin <= 0 ? "勝" : q.margin.toFixed(1) + "差") : ""}${q.speed ? " S" + q.speed : ""}</div><div class="s">${esc(q.rider || "")}</div></div>`; }).join("");
     const mk = x.mark || "", tk = x.kuzure ? "崩れる" : x.kuru || "", pop = x.h ? popOf(x) : "";
-    return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" ? " pick" : ""}">
+    return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" || mk === "☆" ? " pick" : ""}">
       <div class="cell c-waku" style="background:var(--w${h.waku || 1});color:var(--w${h.waku || 1}t)">${h.umaban}</div>
       <div class="cell c-mark"><div class="big${mk === "✕" ? " x" : ""}">${esc(mk) || "&nbsp;"}</div><div class="sub">${h.paperMarks ? "本紙" + esc(h.paperMarks.join("")) : ""}${sc.mark ? " 厩" + esc(sc.mark) : ""}</div></div>
       <div class="cell c-name"><div class="v2">${esc(h.sire || "")}</div><div class="v">${esc(h.name)}</div></div>
@@ -2823,7 +2827,7 @@ function render() {
       // 勝負：軸と注目馬を先に名前で出し、そのあと券種ごとに「軸-注」「注-注」がわかる並びで出す
       if (a.toshu.wideMain) { const nw = x => `<span class="nw">${x}</span>`, ps = a.toshu.partners.map(x => x.h.umaban), kp = a.toshu.kuruPlan, by = {};
         if (kp) kp.bets.forEach(b => (by[b.type] ||= []).push(b.combo));
-        bet = `<div class="tv-horses">${nw("◎ " + nm(a.toshu.anchor.h.umaban) + "（多角1位）")}　${nw("注 " + ps.map(nm).join("・"))}</div>` +
+        bet = `<div class="tv-horses">${nw("◎ " + nm(a.toshu.anchor.h.umaban) + "（多角1位）")}　${nw("注 " + ps.map(nm).join("・"))}${a.toshu.myomi ? "　" + nw("☆ " + nm(a.toshu.myomi.h.umaban) + "（妙味・" + a.toshu.myomi.popRank0 + "番人気）") : ""}</div>` +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div>${nw(`<b>${t.type}</b> ${t.bets.map(b => b.combo).join("・")}`)} <span class="tv-sub">${t.note}・${t.bets.length * 100}円</span></div>`).join("")}</div>` +
           (kp ? `<div class="tv-lb ref">参考（表示だけ） 来る馬と注目馬の組み合わせ　${Object.entries(by).map(([t, cs]) => `${t} ${cs.join("・")}`).join("　")}</div>` : ""); } else
       if (a.toshu.kuruList) { const nw = x => `<span class="nw">${x}</span>`, K = a.toshu.kuruList.map(x => x.h.umaban), ps = a.toshu.partners.map(x => x.h.umaban), by = {};
