@@ -2757,6 +2757,15 @@ function betTree(t, ax, pays) {
   const seqs = t.bets.map(b => { let s = String(b.combo).split(ord ? "→" : "-").map(Number); if (!ord && s.includes(ax)) s = [ax, ...s.filter(u => u !== ax)];
     if (pays) { const key = ord ? String(b.combo).replace(/→/g, "-") : b.combo, p = (pays[b.type] || []).find(x => x[0] === key); if (p) hitAt.set(s.join("-"), p[1]); }
     return s; });
+  // 3連複・3連単で、軸1頭から相手全部の組み合わせを買う「流し」は「② － ⑥・⑧・⑨」のようにまとめて出す
+  if (/3連/.test(t.type) && seqs.length > 1 && seqs.every(s => s.length === 3 && s[0] === seqs[0][0])) {
+    const P = [...new Set(seqs.flatMap(s => s.slice(1)))].sort((x, y) => x - y), n = P.length, keys = new Set(seqs.map(s => s.join("-")));
+    if (keys.size === seqs.length && seqs.length === (ord ? n * (n - 1) : n * (n - 1) / 2)) {
+      const hitU = new Set(), hits = []; hitAt.forEach((v, k) => { k.split("-").slice(1).forEach(u => hitU.add(+u)); hits.push(v); });
+      return `<span class="tk">${circ(seqs[0][0])} ${sep} ${P.map(u => `<span class="${hitU.has(u) ? "tk thit" : ""}">${circ(u)}</span>`).join("・")}</span>` +
+        (hits.length ? ` <span class="tk thit"><small>的中${hits.reduce((a, b) => a + b, 0).toLocaleString()}円</small></span>` : "") +
+        `<div class="tv-sub">${ord ? "1着固定・相手" + n + "頭の流し" : "軸1頭・相手" + n + "頭の流し"}（${seqs.length}点）</div>`;
+    } }
   const build = list => { const m = new Map(); list.forEach(s => { if (!m.has(s[0])) m.set(s[0], []); if (s.length > 1) m.get(s[0]).push(s.slice(1)); }); return [...m].map(([k, rest]) => ({ k, ch: rest.length ? build(rest) : [] })).sort((x, y) => x.k - y.k); };
   const html = (nodes, first, path) => `<span class="tcol">${nodes.map(n => { const ps = [...path, n.k], hv = !n.ch.length ? hitAt.get(ps.join("-")) : null;
     return `<span class="trow"><span class="tk${hv ? " thit" : ""}">${first ? "" : sep}${circ(n.k)}${hv ? `<small> 的中${hv.toLocaleString()}円</small>` : ""}</span>${n.ch.length ? html(n.ch, false, ps) : ""}</span>`; }).join("")}</span>`;
