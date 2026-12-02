@@ -2965,11 +2965,11 @@ function render() {
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
     if (ICHI) { const x = a.toshu.anchor, fin = x.h.result && x.h.result.finish;
-      const fs = y => y.h.result && y.h.result.finish ? ` → <b>${y.h.result.finish}着</b>` : "";
-      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>` +
+      const fs = y => y.h.result && y.h.result.finish ? ` <span class="nw">→ <b>${y.h.result.finish}着</b></span>` : "";
+      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}${fs(x)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>` +
         (anaIchi ? `<div class="tv-ana">穴のイチオシ　<b>${anaIchi.mark === "穴" ? "" : anaIchi.mark + " "}${nm(anaIchi.h.umaban)}</b> <span class="tv-sub">${anaIchi.popRank0}番人気なのに多角${anaIchi.anaRank}位・単勝${anaIchi.h.odds ? anaIchi.h.odds.toFixed(1) + "倍" : "－"}</span>${fs(anaIchi)}<div class="tv-sub">楽しみ用の参考（3着以内は6回に1回くらい）</div></div>` : "") +
         (ichiMarks.length ? `<div class="tv-marks">${ichiMarks.map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "");
-      res = fin ? `<div class="tv-why">結果：<b>${fin}着</b>${fin <= 3 ? "（3着以内）" : ""}</div>` : ""; topWhy = ""; }
+      res = ""; topWhy = ""; }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
