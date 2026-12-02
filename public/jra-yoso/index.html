@@ -2853,7 +2853,7 @@ function render() {
       a.rows.forEach(x => { if (/^[◎注☆]$/.test(x.mark || "")) x.mark = ""; });
       if (ax) ax.mark = "◎"; a.toshu.partners.forEach(x => { if (!x.mark) x.mark = "注"; }); if (my && (!my.mark || my.mark === "注")) my.mark = "☆";
     } }
-  const ICHI = ICHIOSHI && !!(a.toshu && a.toshu.anchor) && /勝負/.test(a.verdict);
+  const ICHI = ICHIOSHI && a.rows.some(x => x.qd != null); // 印は判定や買い目に関係なく、いつも独自評価で付ける
   // 印（◎○▲△）は独自評価（オッズ・人気を使わない評価）の1〜4位。推奨馬は、独自評価3位以内で、人気より3つ以上上の馬（ずれ）。
   // 地方152R（学んでいない日の予想）で、推奨馬は97Rに出て平均6.4番人気・3着内26%・単勝回収85%・複勝回収87%。独自◎は平均2.6番人気・3着内57%
   // 結果を貼った後は、発走前に保存した独自評価の順で付ける
