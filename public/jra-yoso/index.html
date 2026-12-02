@@ -2232,8 +2232,10 @@ function renderRaceBar() {
   $("#racebar").innerHTML = `<span class="rb-l">${date.slice(5).replace("-", "/")}のレース</span>` + list.map(([id, d]) => {
     // 結果まで入ったレースは色分け：何か当たった＝緑、外れ・買わなかった＝グレー
     const p = d.pred || {}, P = d.race && d.race.payouts;
-    const hit = d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
-    const st = d.hasResult ? (hit ? "的中" : p.bets && p.bets.length ? "不的中" : "結果") : !d.pred ? "オッズ待ち" : d.pred.verdict;
+    // イチオシの表示の時は、◎（イチオシ）の着順を出す（3着以内＝緑）
+    const axU = ICHIOSHI && p.axis ? p.axis.umaban : null, axH = axU != null && d.race ? d.race.horses.find(h => h.umaban === axU) : null, axF = axH && axH.result && axH.result.finish;
+    const hit = axU != null ? !!(d.hasResult && axF && axF <= 3) : d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
+    const st = axU != null ? (d.hasResult ? (axF ? `◎${axF}着` : "結果") : `◎${axU}番`) : d.hasResult ? (hit ? "的中" : p.bets && p.bets.length ? "不的中" : "結果") : !d.pred ? "オッズ待ち" : d.pred.verdict;
     return `<button type="button" class="rb${id === cid ? " on" : ""}${d.hasResult ? (hit ? " hit" : " done") : ""}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${esc(st)}</small></button>`;
   }).join("") + `<button type="button" class="rb new" data-race="">＋ 新しいレース</button>`;
 }
