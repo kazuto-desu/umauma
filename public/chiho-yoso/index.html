@@ -326,6 +326,7 @@ body:not(.showEx) .ex { display: none !important }
 .tv-lb.ref { opacity: .7; font-weight: 400 }
 .topv .tv-types { display: grid; gap: 8px 16px; font-size: .95rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 4px }
 .topv .tv-ichi { font-size: 1.6rem; font-weight: 800; line-height: 1.3 }
+.topv .tv-ana { margin-top: 10px; padding: 8px 10px; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; font-size: 1.05rem }
 .topv .tv-marks { display: grid; gap: 2px; margin-top: 8px; font-size: 1.05rem; font-weight: 700 }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
 .topv .tvt-tree { font-size: 1.25rem; font-weight: 700; line-height: 1.3 }
@@ -2839,12 +2840,16 @@ function render() {
     } }
   const ICHI = ICHIOSHI && !!(a.toshu && a.toshu.anchor) && /勝負/.test(a.verdict);
   // イチオシ以外の印：多角的評価の2〜4位に ○▲△。結果を貼った後は、発走前に保存した評価の順で付ける
-  let ichiMarks = [];
+  let ichiMarks = [], anaIchi = null;
   if (ICHI) { const sd = !isSample && curId() && docs.get(curId()), sp = sd && sd.pred, saved = hasResult(current) && sp && !sp.blind && sp.multi ? new Map(sp.multi.map(m => [m.umaban, m.q3])) : null;
     const q = x => saved && saved.has(x.h.umaban) ? saved.get(x.h.umaban) : x.q3;
     a.rows.forEach(x => { x.mark = x === a.toshu.anchor ? "◎" : ""; });
     ichiMarks = a.rows.filter(x => x !== a.toshu.anchor && q(x) != null).sort((x, y) => q(y) - q(x)).slice(0, 3);
-    ichiMarks.forEach((x, i) => { x.mark = ["○", "▲", "△"][i]; }); }
+    ichiMarks.forEach((x, i) => { x.mark = ["○", "▲", "△"][i]; });
+    // 穴のイチオシ（楽しみ用の参考）：4番人気以下で、多角的評価の順位が人気より2つ以上上の馬のうち、評価が一番高い馬。地方152Rで出たのは89R・平均7.5番人気・3着内16%・複勝回収104%（大きい当たり1回を除くと65%）
+    const ord = a.rows.filter(x => q(x) != null).sort((x, y) => q(y) - q(x));
+    anaIchi = ord.find(x => (x.popRank0 || 0) >= 4 && x.popRank0 - (ord.indexOf(x) + 1) >= 2) || null;
+    if (anaIchi) { anaIchi.anaRank = ord.indexOf(anaIchi) + 1; if (!anaIchi.mark) anaIchi.mark = "穴"; } }
   lastA = a;
   const hasRes = current.horses.some(h => h.result);
   $("#finh").hidden = !hasRes;
@@ -2961,6 +2966,7 @@ function render() {
     if (ICHI) { const x = a.toshu.anchor, fin = x.h.result && x.h.result.finish;
       const fs = y => y.h.result && y.h.result.finish ? ` → <b>${y.h.result.finish}着</b>` : "";
       bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>` +
+        (anaIchi ? `<div class="tv-ana">穴のイチオシ　<b>${anaIchi.mark === "穴" ? "" : anaIchi.mark + " "}${nm(anaIchi.h.umaban)}</b> <span class="tv-sub">${anaIchi.popRank0}番人気なのに多角${anaIchi.anaRank}位・単勝${anaIchi.h.odds ? anaIchi.h.odds.toFixed(1) + "倍" : "－"}</span>${fs(anaIchi)}<div class="tv-sub">楽しみ用の参考（3着以内は6回に1回くらい）</div></div>` : "") +
         (ichiMarks.length ? `<div class="tv-marks">${ichiMarks.map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "");
       res = fin ? `<div class="tv-why">結果：<b>${fin}着</b>${fin <= 3 ? "（3着以内）" : ""}</div>` : ""; topWhy = ""; }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
