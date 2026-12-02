@@ -1062,6 +1062,17 @@ details.others[open] { display: grid; gap: 10px }
   // prior：この重みに寄せる（記録が少ない時に暴れないように）。lam：寄せる強さ
   // 1着用の評価：同じ材料で「1着になるか」を学ぶ（オッズは単勝の見込みを使う）。まだ推奨には使わず、記録で確かめる
   const WIN_W0 = {"b": -0.031, "w": {"オッズ": 1.028, "過去走の強さ": 0.249, "過去走なし": -0.042, "前に行く": -0.019, "調教好評": -0.03, "調教不評": -0.137, "調教タイム上位": 0.119, "一杯": -0.189, "強め": 0.048, "厩舎二重丸": 0.305, "厩舎三角": -0.045, "厩舎前向き": -0.108, "厩舎消極的": -0.062, "体重大幅増": 0.437, "体重大幅減": -0.016, "休み明け": -0.073, "転入初戦": 0.087, "減量騎手": -0.001, "捲り": 0.025, "後方一辺倒": -0.029, "堅実": 0.386, "大敗続き": -0.175, "調教と厩舎がそろう": -0.099, "調教と厩舎が食い違う": 0.118, "弱いのに調教だけ良い": -0.124, "休み明けで体重増": 0.252, "前走凡走で厩舎も弱気": 0.116, "前走凡走でも厩舎は前向き": -0.028, "前回より時計が速い": -0.054, "前回より時計が遅い": 0.081, "前走好走で時計も速い": 0.111, "前走好走で時計が落ちた": -0.08, "追っても時計が出ない": 0.099, "楽に時計を保った": 0.061, "楽にして時計も落ちた": 0.001, "強めで時計を詰めた": 0.15, "前走好走で追い方込みで落ちた": 0.164, "人気なのに厩舎印が弱い": -0.065, "前走人気薄で好走": 0.082, "初めての競馬場": -0.258, "牝馬": -0.256, "三歳": 0.035, "少頭数の人気馬": 0.062, "人気が上の馬に前に先着": 0.008, "人気なのに格下に前に負けた": 0.114}};
+  // 独自評価：オッズと今の人気を使わず、貼ったページの情報（調教・厩舎の話・過去走・展開など）だけで3着内の見込みを出す。記録152R（地方）で学んだ重み。印（◎○▲△）に使う
+  const DOK_F = ["過去走の強さ", "過去走なし", "前に行く", "調教好評", "調教不評", "調教タイム上位", "一杯", "強め", "厩舎二重丸", "厩舎三角", "厩舎前向き", "厩舎消極的", "体重大幅増", "体重大幅減", "休み明け", "転入初戦", "減量騎手", "捲り", "後方一辺倒", "堅実", "大敗続き", "調教と厩舎がそろう", "調教と厩舎が食い違う", "弱いのに調教だけ良い", "休み明けで体重増", "前走凡走で厩舎も弱気", "前走凡走でも厩舎は前向き", "前回より時計が速い", "前回より時計が遅い", "前走好走で時計も速い", "前走好走で時計が落ちた", "追っても時計が出ない", "楽に時計を保った", "楽にして時計も落ちた", "強めで時計を詰めた", "前走好走で追い方込みで落ちた", "前走人気薄で好走", "初めての競馬場", "牝馬", "三歳", "人気が上の馬に前に先着", "中央所属", "先行上位", "末脚上位", "ハイペースで末脚上位", "スローで先行上位", "ハイペースで先行上位", "スローで末脚上位", "古馬混合の3歳"];
+  const DOK_W0 = {"b":-0.954,"w":{"過去走の強さ":0.986,"過去走なし":0.146,"前に行く":0.325,"調教好評":0.2,"調教不評":-0.484,"調教タイム上位":0.246,"一杯":-0.302,"強め":0.067,"厩舎二重丸":0.185,"厩舎三角":-0.419,"厩舎前向き":0.204,"厩舎消極的":-0.034,"体重大幅増":-0.04,"体重大幅減":0.085,"休み明け":-0.043,"転入初戦":0.016,"減量騎手":-0.058,"捲り":-0.043,"後方一辺倒":-0.159,"堅実":0.322,"大敗続き":-0.209,"調教と厩舎がそろう":0.175,"調教と厩舎が食い違う":-0.237,"弱いのに調教だけ良い":-0.196,"休み明けで体重増":0.233,"前走凡走で厩舎も弱気":-0.158,"前走凡走でも厩舎は前向き":0.097,"前回より時計が速い":-0.118,"前回より時計が遅い":-0.202,"前走好走で時計も速い":0.276,"前走好走で時計が落ちた":-0.03,"追っても時計が出ない":0,"楽に時計を保った":0,"楽にして時計も落ちた":0,"強めで時計を詰めた":0,"前走好走で追い方込みで落ちた":0,"前走人気薄で好走":-0.183,"初めての競馬場":0.119,"牝馬":-0.33,"三歳":0.01,"人気が上の馬に前に先着":-0.379,"中央所属":0.044,"先行上位":0.305,"末脚上位":0.258,"ハイペースで末脚上位":0.072,"スローで先行上位":0.043,"ハイペースで先行上位":0.056,"スローで末脚上位":0.031,"古馬混合の3歳":0.036}};
+  function dokScore(rows, W) {
+    if (!W || rows.some(r => !r.multiX)) return;
+    const z = rows.map(r => { const X = { ...r.multiX, 古馬混合の3歳: r.age3mix ? 1 : 0 }; return W.b + DOK_F.reduce((s, f) => s + (W.w[f] || 0) * (X[f] || 0), 0); });
+    const target = Math.min(3, rows.length); let lo = -10, hi = 10;
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, s = z.reduce((t, v) => t + sig(v + m), 0); if (s > target) hi = m; else lo = m; }
+    rows.forEach((r, i) => { r.qd = sig(z[i] + lo); });
+    rows.slice().sort((x, y) => y.qd - x.qd).forEach((r, i) => { r.dokRank = i + 1; });
+  }
   const winX = r => ({ ...r.multiX, オッズ: logit(r.pm) });
   function winScore(rows, W, cfg) {
     if (!W || rows.some(r => !r.multiX)) return;
@@ -1227,7 +1238,7 @@ details.others[open] { display: grid; gap: 10px }
     const p3 = placeProbs(rows.map(r => r.p)), p3m = placeProbs(rows.map(r => r.pm));
     rows.forEach((r, i) => { r.p3 = p3[i]; r.p3m = p3m[i]; if (r.h.placeOdds) r.ev3 = r.p3 * r.h.placeOdds[0]; });
     // 多角的評価（オッズ＋過去走・調教・厩舎・状態・展開・特性を、記録から学んだ重みで合わせた3着内の確率）
-    styleRanks(rows); multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0, cfg); winScore(rows, cfg.winW || WIN_W0, cfg);
+    styleRanks(rows); multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0, cfg); winScore(rows, cfg.winW || WIN_W0, cfg); dokScore(rows, cfg.dokW || DOK_W0);
 
     // 組み合わせ：推定確率と、市場の確率から推定した配当
     const ps = rows.map(r => r.p), pms = rows.map(r => r.pm);
@@ -1508,7 +1519,7 @@ details.others[open] { display: grid; gap: 10px }
     return { cost: bets.length * 100, ret, hits };
   }
 
-  const api = { analyze, makuri, traits, TRAITS, fitMulti, MULTI_F, MULTI_W0, WIN_W0, winX, MULTI_GROUP, settle, isLayoff, placeProbs, preOdds, courseInfo, buildCourseData, COURSES, anaScore, workoutInfo, RE, CFG, PAYBACK };
+  const api = { DOK_F, DOK_W0, analyze, makuri, traits, TRAITS, fitMulti, MULTI_F, MULTI_W0, WIN_W0, winX, MULTI_GROUP, settle, isLayoff, placeProbs, preOdds, courseInfo, buildCourseData, COURSES, anaScore, workoutInfo, RE, CFG, PAYBACK };
   if (typeof module !== "undefined") module.exports = api; else root.OiModel = api;
 })(this);
 </script>
@@ -2163,6 +2174,7 @@ function snapPred(a, blind) {
     are: a.toshu && a.toshu.are ? a.toshu.are.n : null,
     forced: !!(a.toshu && a.toshu.forced),
     myomi: a.toshu && a.toshu.myomi ? a.toshu.myomi.h.umaban : null,
+    dok: (a.rows || []).filter(x => x.qd != null).sort((x, y) => y.qd - x.qd).map(x => ({ umaban: x.h.umaban, qd: +x.qd.toFixed(3) })),
     byType: a.toshu && a.toshu.byType ? a.toshu.byType.map(t => ({ type: t.type, note: t.note, bets: t.bets.map(b => ({ type: b.type, combo: b.combo })) })) : null,
     kuruPlan: a.toshu && a.toshu.kuruPlan ? a.toshu.kuruPlan.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     sanren: a.toshu && a.toshu.sanren ? a.toshu.sanren.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
@@ -2233,7 +2245,7 @@ function renderRaceBar() {
     // 結果まで入ったレースは色分け：何か当たった＝緑、外れ・買わなかった＝グレー
     const p = d.pred || {}, P = d.race && d.race.payouts;
     // イチオシの表示の時は、◎（イチオシ）の着順を出す（3着以内＝緑）
-    const axU = ICHIOSHI && p.axis ? p.axis.umaban : null, axH = axU != null && d.race ? d.race.horses.find(h => h.umaban === axU) : null, axF = axH && axH.result && axH.result.finish;
+    const axU = ICHIOSHI && p.dok && p.dok.length ? p.dok[0].umaban : ICHIOSHI && p.axis ? p.axis.umaban : null, axH = axU != null && d.race ? d.race.horses.find(h => h.umaban === axU) : null, axF = axH && axH.result && axH.result.finish;
     const hit = axU != null ? !!(d.hasResult && axF && axF <= 3) : d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
     const st = axU != null ? (d.hasResult ? (axF ? `◎${axF}着` : "結果") : `◎${axU}番`) : d.hasResult ? (hit ? "的中" : p.bets && p.bets.length ? "不的中" : "結果") : !d.pred ? "オッズ待ち" : d.pred.verdict;
     return `<button type="button" class="rb${id === cid ? " on" : ""}${d.hasResult ? (hit ? " hit" : " done") : ""}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${esc(st)}</small></button>`;
@@ -2842,17 +2854,17 @@ function render() {
       if (ax) ax.mark = "◎"; a.toshu.partners.forEach(x => { if (!x.mark) x.mark = "注"; }); if (my && (!my.mark || my.mark === "注")) my.mark = "☆";
     } }
   const ICHI = ICHIOSHI && !!(a.toshu && a.toshu.anchor) && /勝負/.test(a.verdict);
-  // イチオシ以外の印：多角的評価の2〜4位に ○▲△。結果を貼った後は、発走前に保存した評価の順で付ける
-  let ichiMarks = [], anaIchi = null;
-  if (ICHI) { const sd = !isSample && curId() && docs.get(curId()), sp = sd && sd.pred, saved = hasResult(current) && sp && !sp.blind && sp.multi ? new Map(sp.multi.map(m => [m.umaban, m.q3])) : null;
-    const q = x => saved && saved.has(x.h.umaban) ? saved.get(x.h.umaban) : x.q3;
-    a.rows.forEach(x => { x.mark = x === a.toshu.anchor ? "◎" : ""; });
-    ichiMarks = a.rows.filter(x => x !== a.toshu.anchor && q(x) != null).sort((x, y) => q(y) - q(x)).slice(0, 3);
-    ichiMarks.forEach((x, i) => { x.mark = ["○", "▲", "△"][i]; });
-    // 穴のイチオシ（楽しみ用の参考）：4番人気以下で、多角的評価の順位が人気より2つ以上上の馬のうち、評価が一番高い馬。地方152Rで出たのは89R・平均7.5番人気・3着内16%・複勝回収104%（大きい当たり1回を除くと65%）
+  // 印（◎○▲△）は独自評価（オッズ・人気を使わない評価）の1〜4位。推奨馬は、独自評価3位以内で、人気より3つ以上上の馬（ずれ）。
+  // 地方152R（学んでいない日の予想）で、推奨馬は97Rに出て平均6.4番人気・3着内26%・単勝回収85%・複勝回収87%。独自◎は平均2.6番人気・3着内57%
+  // 結果を貼った後は、発走前に保存した独自評価の順で付ける
+  let ichiMarks = [], suisen = null;
+  if (ICHI) { const sd = !isSample && curId() && docs.get(curId()), sp = sd && sd.pred, saved = hasResult(current) && sp && !sp.blind && sp.dok ? new Map(sp.dok.map(m => [m.umaban, m.qd])) : null;
+    const q = x => saved && saved.has(x.h.umaban) ? saved.get(x.h.umaban) : x.qd;
+    a.rows.forEach(x => { x.mark = ""; });
     const ord = a.rows.filter(x => q(x) != null).sort((x, y) => q(y) - q(x));
-    anaIchi = ord.find(x => (x.popRank0 || 0) >= 4 && x.popRank0 - (ord.indexOf(x) + 1) >= 2) || null;
-    if (anaIchi) { anaIchi.anaRank = ord.indexOf(anaIchi) + 1; if (!anaIchi.mark) anaIchi.mark = "穴"; } }
+    ord.forEach((x, i) => { x.dokR = i + 1; });
+    ichiMarks = ord.slice(0, 4); ichiMarks.forEach((x, i) => { x.mark = ["◎", "○", "▲", "△"][i]; });
+    suisen = ord.find(x => x.dokR <= 3 && (x.popRank0 || 0) - x.dokR >= 3) || null; }
   lastA = a;
   const hasRes = current.horses.some(h => h.result);
   $("#finh").hidden = !hasRes;
@@ -2966,11 +2978,11 @@ function render() {
         res = `<div class="tv-pre">発走前の予想は「<b>${esc(sp.verdict)}</b>」でした${st0 ? `（${st0.cost ? `${st0.cost}円→${st0.ret}円` : "買い目なし"}）` : ""}。上の判定は、結果のページの馬体重・最終オッズを入れて計算し直したものです。</div>` + res; } }
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
-    if (ICHI) { const x = a.toshu.anchor, fin = x.h.result && x.h.result.finish;
-      const fs = y => y.h.result && y.h.result.finish ? ` <span class="nw">→ <b>${y.h.result.finish}着</b></span>` : "";
-      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}${fs(x)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>` +
-        (anaIchi ? `<div class="tv-ana">穴のイチオシ　<b>${anaIchi.mark === "穴" ? "" : anaIchi.mark + " "}${nm(anaIchi.h.umaban)}</b> <span class="tv-sub">${anaIchi.popRank0}番人気なのに多角${anaIchi.anaRank}位・単勝${anaIchi.h.odds ? anaIchi.h.odds.toFixed(1) + "倍" : "－"}</span>${fs(anaIchi)}<div class="tv-sub">楽しみ用の参考（3着以内は6回に1回くらい）</div></div>` : "") +
-        (ichiMarks.length ? `<div class="tv-marks">${ichiMarks.map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "");
+    if (ICHI) { const fs = y => y.h.result && y.h.result.finish ? ` <span class="nw">→ <b>${y.h.result.finish}着</b></span>` : "", x = ichiMarks[0];
+      const od = y => y.h.odds ? `・単勝${y.h.odds.toFixed(1)}倍` : "";
+      bet = x ? `<div class="tv-ichi">◎ ${nm(x.h.umaban)}${fs(x)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気${od(x)}（独自評価1位：オッズを使わず、貼ったページの情報だけで評価）</div>` : "";
+      bet += suisen ? `<div class="tv-ana">推奨馬（人気より評価が上）　<b>${suisen.mark} ${nm(suisen.h.umaban)}</b> <span class="tv-sub">${suisen.popRank0}番人気なのに独自${suisen.dokR}位${od(suisen)}</span>${fs(suisen)}</div>` : "";
+      bet += ichiMarks.length > 1 ? `<div class="tv-marks">${ichiMarks.slice(1).map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "";
       res = ""; topWhy = ""; }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
