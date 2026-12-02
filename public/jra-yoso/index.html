@@ -709,7 +709,7 @@ details.others[open] { display: grid; gap: 10px }
     jraBonus: 2,        // 地方のレースの中央所属の馬に加点（交流戦）。中央版は0
     age3MixBonus: 0.15, // 古馬（4歳以上）と一緒に走る3歳に、多角的評価で少し加点（ユーザーの判断。記録94Rで人気の3歳は勝つ見込みの1.2倍勝っていた・偶然の幅あり）。記録から学び直しても変わらない固定の加点
     allShobu: true,     // 全レースを勝負にする（判定をやめて、毎回勝負の買い目を出す）
-    twoHorse: true,     // 2頭勝負：軸（多角的評価1位）と穴（5番人気以下で独自評価が一番上）の2頭で、単勝（軸）・馬連・馬単（軸→穴）・ワイドの4点。地方152R（学んでいない日の予想）で回収113%（大きい当たり1回を除くと100%）
+    twoHorse: true,     // 2頭勝負：軸（多角的評価1位）と穴（5番人気以下で独自評価が一番上）の2頭で、単勝（穴）・馬連・馬単（穴→軸）・ワイドの4点（ユーザーの判断で上振れ狙い）。前の形（単勝は軸・馬単は軸→穴）は地方152R（学んでいない日の予想）で回収113%（大きい当たり1回を除くと100%）
     betTypes: ["ワイド", "馬単", "3連複", "3連単"], // 推奨する券種（ユーザーの判断で単勝・複勝を外し、記録152Rで回収率100%を超えた券種だけ。馬連は90%で外す）。割安な馬が足りない時の代わりの買い方（回収率が低い）は出さない
     popN: 3,            // 取捨（消し・信頼・押さえ）を決める人気馬の頭数
     triKatame: true,    // 3連の参考は「堅め3連複」（信頼2頭以上のレースで4頭ボックス）
@@ -1414,9 +1414,9 @@ details.others[open] { display: grid; gap: 10px }
         ].filter(t => !cfg.betTypes || (cfg.betTypes.includes(t.type) && !t.fb));
         if (cfg.twoHorse) { const B = rows.filter(r => r !== top1 && (r.popRank0 || 99) >= 5 && r.qd != null).sort((x, y) => y.qd - x.qd)[0];
           if (B) { const two = [
-              { type: "単勝", note: "軸", bets: [{ type: "単勝", combo: `${top1.h.umaban}` }] },
+              { type: "単勝", note: "穴", bets: [{ type: "単勝", combo: `${B.h.umaban}` }] },
               { type: "馬連", note: "軸－穴", bets: [umaren(top1, B)] },
-              { type: "馬単", note: "軸→穴", bets: [umatan(top1, B)] },
+              { type: "馬単", note: "穴→軸", bets: [umatan(B, top1)] },
               { type: "ワイド", note: "軸－穴", bets: [wide(top1, B)] }];
             return { verdict: "勝負", reason: `${cutTxt}軸${top1.h.umaban}番・穴${B.h.umaban}番の2頭勝負`, bets: two.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: two, anchor: top1, cuts, partners: [B], myomi, wideMain: true, twoHorse: true, kuruList: K, rollPick: null }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
