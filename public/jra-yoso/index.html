@@ -328,6 +328,7 @@ body:not(.showEx) .ex { display: none !important }
 .topv .tv-types { display: grid; gap: 8px 16px; font-size: .95rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 4px }
 .topv .tv-ichi { font-size: 1.6rem; font-weight: 800; line-height: 1.3 }
 .topv .tv-ana { margin-top: 10px; padding: 8px 10px; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; font-size: 1.05rem }
+.topv .tv-hits { margin-top: 10px; padding: 8px 10px; background: #ffe14d; color: #1b1b1b; border-radius: 8px; font-size: 1rem; line-height: 1.6 } .topv .tv-hits .tv-sub { opacity: .8 }
 .topv .tv-marks { display: grid; gap: 2px; margin-top: 8px; font-size: 1.05rem; font-weight: 700 }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
 .topv .tvt-tree { font-size: 1.25rem; font-weight: 700; line-height: 1.3 }
@@ -2983,7 +2984,10 @@ function render() {
       bet = x ? `<div class="tv-ichi">◎ ${nm(x.h.umaban)}${fs(x)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気${od(x)}（独自評価1位：オッズを使わず、貼ったページの情報だけで評価）</div>` : "";
       bet += suisen ? `<div class="tv-ana">推奨馬（人気より評価が上）　<b>${suisen.mark} ${nm(suisen.h.umaban)}</b> <span class="tv-sub">${suisen.popRank0}番人気なのに独自${suisen.dokR}位${od(suisen)}</span>${fs(suisen)}</div>` : "";
       bet += ichiMarks.length > 1 ? `<div class="tv-marks">${ichiMarks.slice(1).map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "";
-      res = ""; topWhy = ""; }
+      res = ""; topWhy = "";
+      // 結果が入ったら、記録している買い目（発走前に出したもの）のうち当たった馬券と配当を出す
+      if (pays2 && a.bets && a.bets.length) { const hits = a.bets.map(b => [b, OiModel.settle([b], pays2).ret]).filter(([, v]) => v > 0), sum = hits.reduce((s, [, v]) => s + v, 0);
+        res = hits.length ? `<div class="tv-hits"><b>的中</b> <span class="tv-sub">（記録している買い目・多角1位が軸）</span><br>${hits.map(([b, v]) => `<span class="nw">${b.type} ${esc(b.combo)} <b>${v.toLocaleString()}円</b></span>`).join("　")}<div class="tv-sub">払戻 計${sum.toLocaleString()}円（買い目${(a.bets.length * 100).toLocaleString()}円分）</div></div>` : `<div class="tv-why">的中なし（記録している買い目・多角1位が軸、${(a.bets.length * 100).toLocaleString()}円分）</div>`; } }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
