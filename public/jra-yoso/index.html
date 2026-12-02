@@ -428,6 +428,7 @@ table.tr { min-width: 520px }
 .paper .c-waku { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; border-bottom: 2px solid #1d1d1d }
 .paper .c-mark { height: 58px; text-align: center } .paper .c-mark .big { font-size: 30px; line-height: 1; font-weight: 800; color: #c4161c } .paper .c-mark .big.x { color: #555 }
 .paper .c-mark .sub { font-size: 11px; color: #555 }
+.paper .c-mark .two { display: inline-block; vertical-align: middle; font-family: var(--f-body); font-size: 13px; font-weight: 800; line-height: 1; padding: 3px 4px; margin-left: 2px; border-radius: 4px; color: #fff } .paper .c-mark .two.ax { background: #c4161c } .paper .c-mark .two.an { background: #1d4fb8 }
 .paper .c-name { height: 150px; display: flex; justify-content: center; gap: 2px }
 .paper .c-name .v { writing-mode: vertical-rl; font-size: 17px; font-weight: 800; letter-spacing: .05em }
 .paper .c-name .v2 { writing-mode: vertical-rl; font-size: 11px; color: #444 }
@@ -2366,6 +2367,8 @@ function jockeyStyleTag(h, m) {
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
   const JS = jockeyStyle();
+  // 2頭勝負の軸・穴（新聞の印の横に小さく出す）
+  const twoA = a.toshu && a.toshu.twoHorse ? a.toshu.anchor : null, twoB = twoA ? (a.toshu.partners || [])[0] : null;
   const rk = rating(hs, r), sortedOdds = a.rows.slice().sort((p, q) => p.h.odds - q.h.odds), popOf = x => sortedOdds.indexOf(x) + 1;
   const C = u => String.fromCharCode(0x2460 + u - 1);
   const cols = hs.slice().sort((p, q) => p.umaban - q.umaban).map(h => {
@@ -2375,10 +2378,11 @@ function renderPaper(a, order) {
       return `<div class="cell c-past"><div class="fin${q.finish <= 3 ? " t" : ""}">${q.finish ?? "-"}</div><div class="l1">${esc(q.venue || "")}${q.dist || ""}${q.surface === "芝" ? "芝" : ""}</div>
         <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
         <div class="s">${q.margin != null ? (q.margin <= 0 ? "勝" : q.margin.toFixed(1) + "差") : ""}${q.speed ? " S" + q.speed : ""}</div><div class="s">${esc(q.rider || "")}</div></div>`; }).join("");
+    const two = twoA && x === twoA ? "軸" : twoB && x === twoB ? "穴" : "";
     const mk = x.mark || "", tk = x.kuzure ? "崩れる" : x.kuru || "", pop = x.h ? popOf(x) : "";
-    return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" || mk === "☆" ? " pick" : ""}">
+    return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" || mk === "☆" || two ? " pick" : ""}">
       <div class="cell c-waku" style="background:var(--w${h.waku || 1});color:var(--w${h.waku || 1}t)">${h.umaban}</div>
-      <div class="cell c-mark"><div class="big${mk === "✕" ? " x" : ""}">${esc(mk) || "&nbsp;"}</div><div class="sub">${h.paperMarks ? "本紙" + esc(h.paperMarks.join("")) : ""}${sc.mark ? " 厩" + esc(sc.mark) : ""}</div></div>
+      <div class="cell c-mark"><div class="big${mk === "✕" ? " x" : ""}">${esc(mk) || (two ? "" : "&nbsp;")}${two ? `<span class="two ${two === "軸" ? "ax" : "an"}">${two}</span>` : ""}</div><div class="sub">${h.paperMarks ? "本紙" + esc(h.paperMarks.join("")) : ""}${sc.mark ? " 厩" + esc(sc.mark) : ""}</div></div>
       <div class="cell c-name"><div class="v2">${esc(h.sire || "")}</div><div class="v">${esc(h.name)}</div></div>
       <div class="cell c-info">${esc(h.sex_age || "")} ${h.weight || ""}<br><b>${esc(h.jockey || "")}</b>${h.apprentice ? esc(h.apprentice) : ""}<br><span style="font-size:10.5px">${esc(h.trainer || "")}${h.bw_diff_input != null ? ` ${h.bw_diff_input > 0 ? "+" : ""}${h.bw_diff_input}kg` : ""}</span></div>
       <div class="cell c-odds"><b>${h.odds ?? (x.pseudo ? "(" + x.pseudo + ")" : "-")}</b>${pop ? `<span style="font-size:10.5px">倍 ${pop}人</span>` : ""}<br><span style="font-size:10.5px">多角 ${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "-"}${x.value ? `（×${x.value.toFixed(1)}）` : ""}</span>${(a.toshu.multiPicks || []).includes(x) ? `<br><b style="color:#c4161c">狙い</b>` : ""}${x.soroi ? `<br><b style="color:#c4161c">穴そろい</b>` : ""}</div>
