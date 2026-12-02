@@ -326,6 +326,7 @@ body:not(.showEx) .ex { display: none !important }
 .stylerec { border: 1px solid var(--rule, #ccc); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.7 } .stylerec .hl { background: #fff3c4; border-radius: 4px; padding: 0 4px }
 .tv-lb.ref { opacity: .7; font-weight: 400 }
 .topv .tv-types { display: grid; gap: 8px 16px; font-size: .95rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 4px }
+.topv .tv-ichi { font-size: 1.6rem; font-weight: 800; line-height: 1.3 }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
 .topv .tvt-tree { font-size: 1.25rem; font-weight: 700; line-height: 1.3 }
 .tcol { display: inline-flex; flex-direction: column } .trow { display: inline-flex; align-items: flex-start } .tk { white-space: nowrap; padding-right: 2px } .tk.thit { background: #ffe14d; color: #1b1b1b; border-radius: 6px; padding: 0 6px; margin: 1px 0 } .tk.thit small { font-size: .7em; font-weight: 800 }
@@ -2784,6 +2785,8 @@ function renderInfoFx(a, waiting) {
 
 let lastA = null;
 // 馬券を「①→②／　→③」のように、軸から相手へ枝分かれする形で出す（同じ頭の買い目をまとめる）
+// イチオシ：推奨の買い目・印をすべて隠して、多角的評価1位の1頭だけを出す（ユーザーの希望。買い目は記録には残す）
+const ICHIOSHI = true;
 const circ = u => u >= 1 && u <= 20 ? String.fromCharCode(0x2460 + u - 1) : `(${u})`;
 // pays（払戻）があれば、的中した買い目を色で目立たせて配当を横に出す
 function betTree(t, ax, pays) {
@@ -2834,6 +2837,8 @@ function render() {
       a.rows.forEach(x => { if (/^[◎注☆]$/.test(x.mark || "")) x.mark = ""; });
       if (ax) ax.mark = "◎"; a.toshu.partners.forEach(x => { if (!x.mark) x.mark = "注"; }); if (my && (!my.mark || my.mark === "注")) my.mark = "☆";
     } }
+  const ICHI = ICHIOSHI && !!(a.toshu && a.toshu.anchor) && /勝負/.test(a.verdict);
+  if (ICHI) a.rows.forEach(x => { x.mark = x === a.toshu.anchor ? "◎" : ""; });
   lastA = a;
   const hasRes = current.horses.some(h => h.result);
   $("#finh").hidden = !hasRes;
@@ -2890,7 +2895,7 @@ function render() {
   if (a.toshu && a.toshu.umaren && a.toshu.umaren.bets) extra.push(...a.toshu.umaren.bets.map(b => ({ ...b, note: OiModel.CFG.allShobu ? "参考：馬連プラン" : "馬連プラン" })));
   if (a.toshu && a.toshu.multiBets && !OiModel.CFG.allShobu) extra.push(...a.toshu.multiBets.map(b => ({ ...b, note: APPC.kind !== "jra" ? "参考：狙い馬（多角的評価）" : "狙い馬（多角的評価）" })));
   // 上の大きい欄（#topv）に馬券ごとの買い目を出している時は、下の判定と買い目のカードは同じ内容なので出さない
-  { const dup = !!(a.toshu && a.toshu.wideMain); $("#verdict").hidden = dup; $("#bets").hidden = dup; }
+  { const dup = !!(a.toshu && a.toshu.wideMain) || ICHI; $("#verdict").hidden = dup; $("#bets").hidden = dup; }
   $("#bets").innerHTML = a.bets.map(b => betCard(isRoll && b.type === "複勝" ? { ...b, amt: rc.stake, ...(APPC.kind !== "jra" ? { note: "参考（今は買わない）：ころがし" } : {}) } : b)).join("") + extra.map(betCard).join("");
   // いちばん上の判定（大きく）：判定・金額・買う馬券を1〜2行で
   {
@@ -2947,7 +2952,10 @@ function render() {
         res = `<div class="tv-pre">発走前の予想は「<b>${esc(sp.verdict)}</b>」でした${st0 ? `（${st0.cost ? `${st0.cost}円→${st0.ret}円` : "買い目なし"}）` : ""}。上の判定は、結果のページの馬体重・最終オッズを入れて計算し直したものです。</div>` + res; } }
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
-    $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${esc(v)}</span><span class="tv-amt">${total}円</span></div>
+    if (ICHI) { const x = a.toshu.anchor, fin = x.h.result && x.h.result.finish;
+      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>`;
+      res = fin ? `<div class="tv-why">結果：<b>${fin}着</b>${fin <= 3 ? "（3着以内）" : ""}</div>` : ""; topWhy = ""; }
+    $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
   const tr = a.tri ? [...a.tri.trifecta, ...a.tri.trio] : [];
@@ -3014,6 +3022,7 @@ function render() {
   }
   for (const h of scratched) rows.push(`<tr class="scr"><td></td><td><span class="ub">${h.umaban}</span></td><td><div class="nm">${esc(h.name)}</div><div class="sub">取消・除外</div></td><td colspan="${hasRes ? 9 : 8}"></td></tr>`);
   $("#tb").innerHTML = rows.join("");
+  if (ICHI) ["#stylerec", "#popchk", "#lowchk", "#tribox", "#infofx"].forEach(s => { const e = $(s); if (e) e.hidden = true; });
   renderPaper(a, order);
 }
 
