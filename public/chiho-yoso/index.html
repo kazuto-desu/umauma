@@ -2246,6 +2246,16 @@ function flushSave() {
   }, e => setSave("記録できませんでした：" + (e && e.message || e), "err"));
 }
 // 作業中のレースの切り替え（その開催日に記録したレースを並べる）
+// 2頭勝負の買い目（レース番号のボタン用）：発走前に保存した2頭勝負の買い目があればそれ、無ければ今の買い方で計算し直す（結果つきの記録ごとに覚えておく）
+const TWO_TYPES = "単勝,馬連,馬単,ワイド", twoCache = new Map();
+function twoBetsOf(id, d) {
+  const p = d.pred || {};
+  if (!p.blind && p.byType && p.byType.map(t => t.type).join() === TWO_TYPES) return p.byType.flatMap(t => t.bets);
+  const c = twoCache.get(id); if (c && c.at === d.race) return c.bets;
+  let bets = null; try { const a = OiModel.analyze(clone(d.race), { frontBias: frontValFor(d.race), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(d.race), wakuBias: wakuBiasFor(d.race) });
+    if (a.toshu && a.toshu.twoHorse) bets = a.toshu.byType.flatMap(t => t.bets); } catch (e) {}
+  twoCache.set(id, { at: d.race, bets }); return bets;
+}
 function renderRaceBar() {
   const date = $("#date").value, cid = curId();
   const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no);
@@ -2253,6 +2263,10 @@ function renderRaceBar() {
   $("#racebar").innerHTML = `<span class="rb-l">${date.slice(5).replace("-", "/")}のレース</span>` + list.map(([id, d]) => {
     // 結果まで入ったレースは色分け：何か当たった＝緑、外れ・買わなかった＝グレー
     const p = d.pred || {}, P = d.race && d.race.payouts;
+    // 2頭勝負の的中と払戻を出す（当たり＝緑）
+    if (ICHIOSHI && d.hasResult && P) { const tb = twoBetsOf(id, d);
+      if (tb) { const ret = OiModel.settle(tb, P).ret;
+        return `<button type="button" class="rb${id === cid ? " on" : ""}${ret ? " hit" : " done"}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${ret ? `的中${ret.toLocaleString()}円` : "不的中"}</small></button>`; } }
     // イチオシの表示の時は、◎（イチオシ）の着順を出す（3着以内＝緑）
     const axU = ICHIOSHI && p.dok && p.dok.length ? p.dok[0].umaban : ICHIOSHI && p.axis ? p.axis.umaban : null, axH = axU != null && d.race ? d.race.horses.find(h => h.umaban === axU) : null, axF = axH && axH.result && axH.result.finish;
     const hit = axU != null ? !!(d.hasResult && axF && axF <= 3) : d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
