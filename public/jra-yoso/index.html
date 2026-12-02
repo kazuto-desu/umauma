@@ -1826,7 +1826,10 @@ details.others[open] { display: grid; gap: 10px }
           if (/^\d\.\d\d\.\d$|^\d\d\.\d$/.test(t[k]) && time == null) time = t[k];
           const lm = t[k].match(/^\((\d+\.\d)\)$/); if (lm) l3 = +lm[1];
         }
-        h.result = Number.isInteger(fin) ? { finish: fin, passing, time, last3f: l3, bw_diff: bw, popularity: pop } : null;
+        // 着順の代わりに「中止」（落馬など）「取消」「除外」「失格」とあるものは、その印を残す（取消・除外は出走していない扱い）
+        const stop = /^(中止|取消|除外|失格)/.test(fm[0] || "") ? fm[0].match(/^(中止|取消|除外|失格)/)[1] : null;
+        if (stop === "取消" || stop === "除外") h.scratched = true;
+        h.result = Number.isInteger(fin) ? { finish: fin, passing, time, last3f: l3, bw_diff: bw, popularity: pop } : stop ? { finish: stop === "中止" || stop === "失格" ? 99 : null, stop, popularity: pop } : null; // 中止・失格は着外（99着）として数える
       }
     }
     // 結果ページの「インタビュー」：「リュウカルネ（１着）横山武騎手　休み明けでしたが…」。次のレースで「前走後の騎手コメント」として出す
@@ -3013,7 +3016,7 @@ function render() {
         res = `<div class="tv-pre">発走前の予想は「<b>${esc(sp.verdict)}</b>」でした${st0 ? `（${st0.cost ? `${st0.cost}円→${st0.ret}円` : "買い目なし"}）` : ""}。上の判定は、結果のページの馬体重・最終オッズを入れて計算し直したものです。</div>` + res; } }
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
-    if (ICHI) { const fs = y => y.h.result && y.h.result.finish ? ` <span class="nw">→ <b>${y.h.result.finish}着</b></span>` : "";
+    if (ICHI) { const fs = y => { const R = y.h.result; return R && (R.finish || R.stop) ? ` <span class="nw">→ <b>${R.stop || R.finish + "着"}</b></span>` : ""; };
       const od = y => y.h.odds ? `・単勝${y.h.odds.toFixed(1)}倍` : "";
       const tA = a.toshu && a.toshu.twoHorse ? a.toshu.anchor : null, tB = tA ? (a.toshu.partners || [])[0] : null;
       if (tA && tB) {
