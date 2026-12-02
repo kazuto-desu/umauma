@@ -327,6 +327,7 @@ body:not(.showEx) .ex { display: none !important }
 .tv-lb.ref { opacity: .7; font-weight: 400 }
 .topv .tv-types { display: grid; gap: 8px 16px; font-size: .95rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 4px }
 .topv .tv-ichi { font-size: 1.6rem; font-weight: 800; line-height: 1.3 }
+.topv .tv-marks { display: grid; gap: 2px; margin-top: 8px; font-size: 1.05rem; font-weight: 700 }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
 .topv .tvt-tree { font-size: 1.25rem; font-weight: 700; line-height: 1.3 }
 .tcol { display: inline-flex; flex-direction: column } .trow { display: inline-flex; align-items: flex-start } .tk { white-space: nowrap; padding-right: 2px } .tk.thit { background: #ffe14d; color: #1b1b1b; border-radius: 6px; padding: 0 6px; margin: 1px 0 } .tk.thit small { font-size: .7em; font-weight: 800 }
@@ -2838,7 +2839,13 @@ function render() {
       if (ax) ax.mark = "◎"; a.toshu.partners.forEach(x => { if (!x.mark) x.mark = "注"; }); if (my && (!my.mark || my.mark === "注")) my.mark = "☆";
     } }
   const ICHI = ICHIOSHI && !!(a.toshu && a.toshu.anchor) && /勝負/.test(a.verdict);
-  if (ICHI) a.rows.forEach(x => { x.mark = x === a.toshu.anchor ? "◎" : ""; });
+  // イチオシ以外の印：多角的評価の2〜4位に ○▲△。結果を貼った後は、発走前に保存した評価の順で付ける
+  let ichiMarks = [];
+  if (ICHI) { const sd = !isSample && curId() && docs.get(curId()), sp = sd && sd.pred, saved = hasResult(current) && sp && !sp.blind && sp.multi ? new Map(sp.multi.map(m => [m.umaban, m.q3])) : null;
+    const q = x => saved && saved.has(x.h.umaban) ? saved.get(x.h.umaban) : x.q3;
+    a.rows.forEach(x => { x.mark = x === a.toshu.anchor ? "◎" : ""; });
+    ichiMarks = a.rows.filter(x => x !== a.toshu.anchor && q(x) != null).sort((x, y) => q(y) - q(x)).slice(0, 3);
+    ichiMarks.forEach((x, i) => { x.mark = ["○", "▲", "△"][i]; }); }
   lastA = a;
   const hasRes = current.horses.some(h => h.result);
   $("#finh").hidden = !hasRes;
@@ -2953,7 +2960,9 @@ function render() {
     $("#topv").hidden = false;
     $("#topv").className = `topv ${{ 勝負: "strong", ころがし: "roll" }[v] || "skip"}`;
     if (ICHI) { const x = a.toshu.anchor, fin = x.h.result && x.h.result.finish;
-      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>`;
+      const fs = y => y.h.result && y.h.result.finish ? ` → <b>${y.h.result.finish}着</b>` : "";
+      bet = `<div class="tv-ichi">◎ ${nm(x.h.umaban)}</div><div class="tv-sub">${x.popRank0 || "?"}番人気・単勝${x.h.odds ? x.h.odds.toFixed(1) + "倍" : "－"}・3着内の見込み${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "－"}（多角的評価1位）</div>` +
+        (ichiMarks.length ? `<div class="tv-marks">${ichiMarks.map(y => `<div>${y.mark} ${nm(y.h.umaban)} <span class="tv-sub">${y.popRank0 || "?"}番人気</span>${fs(y)}</div>`).join("")}</div>` : "");
       res = fin ? `<div class="tv-why">結果：<b>${fin}着</b>${fin <= 3 ? "（3着以内）" : ""}</div>` : ""; topWhy = ""; }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "イチオシ" : esc(v)}</span><span class="tv-amt">${ICHI ? "" : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
