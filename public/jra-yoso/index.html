@@ -1420,9 +1420,9 @@ details.others[open] { display: grid; gap: 10px }
         if (cfg.twoHorse) { const B = rows.filter(r => r !== top1 && (r.popRank0 || 99) >= 5 && r.qd != null).sort((x, y) => y.qd - x.qd)[0];
           if (B) { const two = [
               { type: "単勝", note: "穴", bets: [{ type: "単勝", combo: `${B.h.umaban}` }] },
-              { type: "馬連", note: "軸－穴", bets: [umaren(top1, B)] },
+              { type: "馬連", note: "軸－穴", bets: [{ ...umaren(top1, B), amt: 200 }] },
               { type: "馬単", note: "穴→軸", bets: [umatan(B, top1)] },
-              { type: "ワイド", note: "軸－穴", bets: [{ ...wide(top1, B), amt: 200 }] }]; // ワイドは200円（ユーザーの判断で土台を厚く。記録151Rで4点合計99%→約103%）
+              { type: "ワイド", note: "軸－穴", bets: [{ ...wide(top1, B), amt: 300 }] }]; // 金額：ワイド300円・馬連200円・単勝100円・馬単100円（ユーザーの判断。土台のワイド・馬連を厚く）
             return { verdict: "勝負", reason: `${cutTxt}軸${top1.h.umaban}番・穴${B.h.umaban}番の2頭勝負`, bets: two.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: two, anchor: top1, cuts, partners: [B], myomi, wideMain: true, twoHorse: true, kuruList: K, rollPick: null }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
