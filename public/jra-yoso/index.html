@@ -702,6 +702,7 @@ details.others[open] { display: grid; gap: 10px }
     multiMinP3: 0.15,   // 狙い馬はオッズの3着内見込みがこれ以上の馬だけ（人気薄すぎる馬は外す）
     umarenPlan: true,   // 馬連プラン（多角的評価1-2位の馬連1点、荒れる目安3つ以上は見送り）。地方で試す
     jraBonus: 2,        // 地方のレースの中央所属の馬に加点（交流戦）。中央版は0
+    age3MixBonus: 0.15, // 古馬（4歳以上）と一緒に走る3歳に、多角的評価で少し加点（ユーザーの判断。記録94Rで人気の3歳は勝つ見込みの1.2倍勝っていた・偶然の幅あり）。記録から学び直しても変わらない固定の加点
     allShobu: true,     // 全レースを勝負にする（判定をやめて、毎回勝負の買い目を出す）
     betTypes: ["ワイド", "馬単", "3連複", "3連単"], // 推奨する券種（ユーザーの判断で単勝・複勝を外し、記録152Rで回収率100%を超えた券種だけ。馬連は90%で外す）。割安な馬が足りない時の代わりの買い方（回収率が低い）は出さない
     popN: 3,            // 取捨（消し・信頼・押さえ）を決める人気馬の頭数
@@ -1020,6 +1021,7 @@ details.others[open] { display: grid; gap: 10px }
         初めての競馬場: b(L.length && race.venue && !L.some(q => q.venue === race.venue)), 牝馬: b(/牝/.test(sxa)), 三歳: b(/[^0-9]3$|^3|牡3|牝3|セ3|せん3/.test(sxa)), 少頭数の人気馬: b(pr <= 3 && rows.length <= 10) });
       // 穴の「そろい」：6番人気以下で、調教も厩舎の話も良い馬（記録で6番人気以下全体の約2倍、3着内23%）
       r.popRank0 = pr; r.soroi = pr >= 6 && X.調教と厩舎がそろう === 1;
+      r.age3mix = X.三歳 === 1 && rows.some(z => { const m = (z.h.sex_age || "").match(/(\d+)/); return m && +m[1] >= 4; });
       // 対戦成績：同じレース（競馬場・開催日・距離が同じ過去走）を走った馬どうしの着順
       const runs = h => (h.last3 || []).filter(q => q && q.date && q.finish && q.venue !== "調教試験");
       r.h2h = [];
@@ -1043,23 +1045,25 @@ details.others[open] { display: grid; gap: 10px }
         楽にして時計も落ちた: b(st2 && has && wc.ls < 0 && wc.d >= 0.5), 強めで時計を詰めた: b(st2 && has && wc.lnow >= 2 && wc.d <= -0.5), 前走好走で追い方込みで落ちた: b(st2 && has && pg === true && wc.adj >= 0.5) });
     });
   }
-  function multiScore(rows, W) {
+  function multiScore(rows, W, cfg) {
     if (!W) return;
-    const z = rows.map(r => W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (r.multiX[f] || 0), 0));
+    const a3 = (cfg || CFG).age3MixBonus || 0;
+    const z = rows.map(r => W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (r.multiX[f] || 0), 0) + (r.age3mix ? a3 : 0));
     // レースの中で3着内の確率の合計が3頭分（少頭数は頭数分）になるようにそろえる
     const target = Math.min(3, rows.length); let lo = -10, hi = 10;
     for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, s = z.reduce((t, v) => t + sig(v + m), 0); if (s > target) hi = m; else lo = m; }
     rows.forEach((r, i) => { r.q3 = sig(z[i] + lo); r.value = r.q3 / Math.max(0.01, r.p3m);
-      const g = {}; MULTI_F.forEach(f => { const c = (W.w[f] || 0) * (r.multiX[f] || 0); if (f === "オッズ") return; if (Math.abs(c) > 0.005) g[MULTI_GROUP[f]] = (g[MULTI_GROUP[f]] || 0) + c; }); r.multiParts = g; });
+      const g = {}; MULTI_F.forEach(f => { const c = (W.w[f] || 0) * (r.multiX[f] || 0); if (f === "オッズ") return; if (Math.abs(c) > 0.005) g[MULTI_GROUP[f]] = (g[MULTI_GROUP[f]] || 0) + c; }); if (r.age3mix && a3) g["馬の性・年齢"] = (g["馬の性・年齢"] || 0) + a3; r.multiParts = g; });
   }
   // 記録から重みを学ぶ（ロジスティック回帰・軽い正則化）。data は [{X, y}]
   // prior：この重みに寄せる（記録が少ない時に暴れないように）。lam：寄せる強さ
   // 1着用の評価：同じ材料で「1着になるか」を学ぶ（オッズは単勝の見込みを使う）。まだ推奨には使わず、記録で確かめる
   const WIN_W0 = {"b": -0.031, "w": {"オッズ": 1.028, "過去走の強さ": 0.249, "過去走なし": -0.042, "前に行く": -0.019, "調教好評": -0.03, "調教不評": -0.137, "調教タイム上位": 0.119, "一杯": -0.189, "強め": 0.048, "厩舎二重丸": 0.305, "厩舎三角": -0.045, "厩舎前向き": -0.108, "厩舎消極的": -0.062, "体重大幅増": 0.437, "体重大幅減": -0.016, "休み明け": -0.073, "転入初戦": 0.087, "減量騎手": -0.001, "捲り": 0.025, "後方一辺倒": -0.029, "堅実": 0.386, "大敗続き": -0.175, "調教と厩舎がそろう": -0.099, "調教と厩舎が食い違う": 0.118, "弱いのに調教だけ良い": -0.124, "休み明けで体重増": 0.252, "前走凡走で厩舎も弱気": 0.116, "前走凡走でも厩舎は前向き": -0.028, "前回より時計が速い": -0.054, "前回より時計が遅い": 0.081, "前走好走で時計も速い": 0.111, "前走好走で時計が落ちた": -0.08, "追っても時計が出ない": 0.099, "楽に時計を保った": 0.061, "楽にして時計も落ちた": 0.001, "強めで時計を詰めた": 0.15, "前走好走で追い方込みで落ちた": 0.164, "人気なのに厩舎印が弱い": -0.065, "前走人気薄で好走": 0.082, "初めての競馬場": -0.258, "牝馬": -0.256, "三歳": 0.035, "少頭数の人気馬": 0.062, "人気が上の馬に前に先着": 0.008, "人気なのに格下に前に負けた": 0.114}};
   const winX = r => ({ ...r.multiX, オッズ: logit(r.pm) });
-  function winScore(rows, W) {
+  function winScore(rows, W, cfg) {
     if (!W || rows.some(r => !r.multiX)) return;
-    const z = rows.map(r => { const X = winX(r); return W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (X[f] || 0), 0); });
+    const a3 = (cfg || CFG).age3MixBonus || 0;
+    const z = rows.map(r => { const X = winX(r); return W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (X[f] || 0), 0) + (r.age3mix ? a3 : 0); });
     let lo = -15, hi = 15; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (z.reduce((t, v) => t + sig(v + m), 0) > 1) hi = m; else lo = m; }
     rows.forEach((r, i) => { r.qw = sig(z[i] + lo); r.valueW = r.qw / Math.max(0.005, r.pm); });
   }
@@ -1220,7 +1224,7 @@ details.others[open] { display: grid; gap: 10px }
     const p3 = placeProbs(rows.map(r => r.p)), p3m = placeProbs(rows.map(r => r.pm));
     rows.forEach((r, i) => { r.p3 = p3[i]; r.p3m = p3m[i]; if (r.h.placeOdds) r.ev3 = r.p3 * r.h.placeOdds[0]; });
     // 多角的評価（オッズ＋過去走・調教・厩舎・状態・展開・特性を、記録から学んだ重みで合わせた3着内の確率）
-    styleRanks(rows); multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0); winScore(rows, cfg.winW || WIN_W0);
+    styleRanks(rows); multiFeatures(rows, race.race || {}, course, cfg); multiScore(rows, cfg.multiW || MULTI_W0, cfg); winScore(rows, cfg.winW || WIN_W0, cfg);
 
     // 組み合わせ：推定確率と、市場の確率から推定した配当
     const ps = rows.map(r => r.p), pms = rows.map(r => r.pm);
