@@ -437,7 +437,7 @@ table.tr { min-width: 520px }
 .paper .c-tr .tr-blue { background: #dbe8ff; color: #1d4fb8 } .paper .c-tr .tr-red { background: #ffe0dc; color: #b3261e }
 .paper .c-tk { height: 78px; text-align: center; font-weight: 700; line-height: 1.35 }
 .paper .c-past { height: 86px; position: relative } .paper .c-past .fin { position: absolute; right: 4px; top: 2px; font-size: 22px; font-weight: 800 }
-.paper .c-past .fin.t { color: #c4161c } .paper .c-past .pc { font-family: var(--f-body); font-size: 10px; padding: 0 3px; border-radius: 3px; color: #fff } .paper .c-past .pc-S { background: #1d4fb8 } .paper .c-past .pc-H { background: #c4161c } .paper .c-past .l1 { font-weight: 700 } .paper .c-past .s { font-size: 10.5px; color: #333 }
+.paper .c-past .fin.t { color: #c4161c } .paper .c-past .pc { font-family: var(--f-body); font-size: 10px; padding: 0 3px; border-radius: 3px; color: #fff } .paper .c-past .pc-S { background: #1d4fb8 } .paper .c-past .pc-H { background: #c4161c } .paper .c-past .pc-M { background: #6b6b6b } .paper .c-past .l1 { font-weight: 700 } .paper .c-past .s { font-size: 10.5px; color: #333 }
 .paper .c-cm { flex: 1; min-height: 92px; font-size: 10.5px; line-height: 1.45; overflow: visible; word-break: break-all } .paper .c-cm b { color: #c4161c }
 .paper .lab .h-waku { height: 40px } .paper .lab .h-mark { height: 58px } .paper .lab .h-name { height: 150px } .paper .lab .h-info { height: 64px } .paper .lab .h-odds { height: 66px }
 .paper .lab .h-tr { height: 74px } .paper .lab .h-tk { height: 78px } .paper .lab .h-past { height: 86px } .paper .lab .h-cm { flex: 1; min-height: 92px }
@@ -2400,8 +2400,8 @@ function renderPaper(a, order) {
     const L = (h.last3 || []).filter(q => q && q.venue !== "調教試験").slice(-3).reverse();
     const past = [0, 1, 2].map(i => { const q = L[i]; if (!q) return `<div class="cell c-past"><span class="s">${i === 0 ? (h.debut ? "初出走" : "") : ""}</span></div>`;
       return `<div class="cell c-past"><div class="fin${q.finish <= 3 ? " t" : ""}">${q.finish ?? "-"}</div><div class="l1">${esc(q.venue || "")}${q.dist || ""}${q.surface === "芝" ? "芝" : ""}</div>
-        <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.pace === "S" || q.pace === "H" ? `<b class="pc pc-${q.pace}">${q.pace}</b> ` : ""}${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
-        <div class="s">${q.margin != null ? (q.margin <= 0 ? "勝" : q.margin.toFixed(1) + "差") : ""}${q.speed ? " S" + q.speed : ""}</div><div class="s">${esc(q.rider || "")}</div></div>`; }).join("");
+        <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.pace ? `<b class="pc pc-${q.pace}">${q.pace}</b> ` : ""}${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
+        <div class="s">${q.margin != null ? (q.margin <= 0 ? "勝" : q.margin.toFixed(1) + "差") : ""}${q.agari ? ` 上${q.agari.toFixed(1)}` : ""}${q.speed ? " S" + q.speed : ""}</div><div class="s">${esc(q.rider || "")}</div></div>`; }).join("");
     const two = twoA && x === twoA ? "軸" : twoB && x === twoB ? (twoAa && twoAa !== twoB ? "穴B" : "穴") : twoAa && x === twoAa ? "穴A" : "";
     const mk = x.mark || "", tk = x.kuzure ? "崩れる" : x.kuru || "", pop = x.h ? popOf(x) : "";
     return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" || mk === "☆" || two ? " pick" : ""}">
