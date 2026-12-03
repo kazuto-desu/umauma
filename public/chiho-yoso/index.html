@@ -328,6 +328,7 @@ body:not(.showEx) .ex { display: none !important }
 .topv .tv-ichi { font-size: 1.6rem; font-weight: 800; line-height: 1.3 }
 .topv .tv-ana { margin-top: 10px; padding: 8px 10px; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; font-size: 1.05rem }
 .topv .tv-hits { margin-top: 10px; padding: 8px 10px; background: #ffe14d; color: #1b1b1b; border-radius: 8px; font-size: 1rem; line-height: 1.6 } .topv .tv-hits .tv-sub { opacity: .8 }
+.topv .tv-types.ref { opacity: .8 } .topv .tv-types.ref .tvt-tree { font-size: 1.05rem } .topv .tv-hits0 { margin-top: 8px; font-weight: 700 }
 .topv .tv-marks2 { margin-top: 10px; font-size: .95rem; font-weight: 700; opacity: .95 }
 .topv .tv-marks { display: grid; gap: 2px; margin-top: 8px; font-size: 1.05rem; font-weight: 700 }
 .topv .tvt { display: grid; gap: 2px; align-content: start }
@@ -1420,12 +1421,18 @@ details.others[open] { display: grid; gap: 10px }
           // 穴を役割で分ける（ユーザーの判断）：穴B＝独自評価1位（3着内に強い）でワイド・馬連、穴A＝1着の評価が一番上（勝ち切る）で単勝・馬単。
           // 記録176R（学んでいない日の予想）で4点合計95%（全部穴Bの時は90%）。穴Aと穴Bが同じ馬のこともある
           const Ba = rows.filter(r => r !== top1 && (r.popRank0 || 99) >= 5 && r.qw != null).sort((x, y) => y.qw - x.qw)[0] || B;
-          if (B) { const two = [
+          // 買うのはワイド300円・馬連200円（軸－穴B）だけ。単勝（穴A）・馬単（穴A→軸）は参考（ユーザーの判断）。
+          // 穴Bの単勝が10〜50倍の外なら見送り（記録196Rで、ワイド＋馬連は全体122%、10〜50倍の147Rで約134%。10倍未満は配当が安く、50倍以上は来ない）
+          if (B) { const tw = [
+              { type: "ワイド", note: "軸－穴B", bets: [{ ...wide(top1, B), amt: 300 }] },
+              { type: "馬連", note: "軸－穴B", bets: [{ ...umaren(top1, B), amt: 200 }] }];
+            const rf = [
               { type: "単勝", note: "穴A", bets: [{ type: "単勝", combo: `${Ba.h.umaban}` }] },
-              { type: "馬連", note: "軸－穴B", bets: [{ ...umaren(top1, B), amt: 200 }] },
-              { type: "馬単", note: "穴A→軸", bets: [umatan(Ba, top1)] },
-              { type: "ワイド", note: "軸－穴B", bets: [{ ...wide(top1, B), amt: 300 }] }]; // 金額：ワイド300円・馬連200円・単勝100円・馬単100円（ユーザーの判断。土台のワイド・馬連を厚く）
-            return { verdict: "勝負", reason: `${cutTxt}軸${top1.h.umaban}番・穴B${B.h.umaban}番・穴A${Ba.h.umaban}番`, bets: two.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: two, anchor: top1, cuts, partners: [B], anaA: Ba, myomi, wideMain: true, twoHorse: true, kuruList: K, rollPick: null }; } }
+              { type: "馬単", note: "穴A→軸", bets: [umatan(Ba, top1)] }];
+            const bo = B.h.odds, go = bo >= 10 && bo < 50, byT = go ? tw : [];
+            return { verdict: go ? "勝負" : "見送り", reason: go ? `${cutTxt}軸${top1.h.umaban}番・穴B${B.h.umaban}番・穴A${Ba.h.umaban}番` : `${cutTxt}穴B（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
+              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? rf : [...tw, ...rf], skipWhy: go ? null : `穴Bの単勝${bo}倍（10〜50倍の外）`,
+              anchor: top1, cuts, partners: [B], anaA: Ba, myomi, wideMain: true, twoHorse: true, kuruList: K, rollPick: null }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
@@ -2195,6 +2202,8 @@ function snapPred(a, blind) {
     forced: !!(a.toshu && a.toshu.forced),
     myomi: a.toshu && a.toshu.myomi ? a.toshu.myomi.h.umaban : null,
     dok: (a.rows || []).filter(x => x.qd != null).sort((x, y) => y.qd - x.qd).map(x => ({ umaban: x.h.umaban, qd: +x.qd.toFixed(3) })),
+    refByType: a.toshu && a.toshu.refByType ? a.toshu.refByType.map(t => ({ type: t.type, note: t.note, bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) })) : null,
+    two2: !!(a.toshu && a.toshu.refByType),
     byType: a.toshu && a.toshu.byType ? a.toshu.byType.map(t => ({ type: t.type, note: t.note, bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) })) : null,
     kuruPlan: a.toshu && a.toshu.kuruPlan ? a.toshu.kuruPlan.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     sanren: a.toshu && a.toshu.sanren ? a.toshu.sanren.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
@@ -2260,9 +2269,10 @@ function flushSave() {
 // 2頭勝負の買い目（レース番号のボタン用）：発走前に保存した2頭勝負の買い目があればそれ、無ければ今の買い方で計算し直す（結果つきの記録ごとに覚えておく）
 const TWO_TYPES = "単勝,馬連,馬単,ワイド", twoCache = new Map();
 // 穴A（単勝・馬単に使う馬）：買い目の単勝の馬
-const anaAOf = a => { const t = a && a.toshu && (a.toshu.byType || []).find(t => t.type === "単勝"), u = t && t.bets[0] ? +t.bets[0].combo : null; return u != null ? a.rows.find(x => x.h.umaban === u) || null : null; };
+const anaAOf = a => { const t = a && a.toshu && [...(a.toshu.byType || []), ...(a.toshu.refByType || [])].find(t => t.type === "単勝"), u = t && t.bets[0] ? +t.bets[0].combo : null; return u != null ? a.rows.find(x => x.h.umaban === u) || null : null; };
 function twoBetsOf(id, d) {
   const p = d.pred || {};
+  if (!p.blind && p.two2) return (p.byType || []).flatMap(t => t.bets);
   if (!p.blind && p.byType && p.byType.map(t => t.type).join() === TWO_TYPES) return p.byType.flatMap(t => t.bets);
   const c = twoCache.get(id); if (c && c.at === d.race) return c.bets;
   let bets = null; try { const a = OiModel.analyze(clone(d.race), { frontBias: frontValFor(d.race), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(d.race), wakuBias: wakuBiasFor(d.race) });
@@ -2278,6 +2288,7 @@ function renderRaceBar() {
     const p = d.pred || {}, P = d.race && d.race.payouts;
     // 2頭勝負の的中と払戻を出す（当たり＝緑）
     if (ICHIOSHI && d.hasResult && P) { const tb = twoBetsOf(id, d);
+      if (tb && !tb.length) return `<button type="button" class="rb${id === cid ? " on" : ""} done" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>見送り</small></button>`;
       if (tb) { const ret = OiModel.settle(tb, P).ret;
         return `<button type="button" class="rb${id === cid ? " on" : ""}${ret ? " hit" : " done"}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${ret ? `的中${ret.toLocaleString()}円` : "不的中"}</small></button>`; } }
     // イチオシの表示の時は、◎（イチオシ）の着順を出す（3着以内＝緑）
@@ -2882,6 +2893,14 @@ function render() {
   }
   // 結果を貼った後も、買い目は発走前に出したもの（保存した予想）をそのまま出す。結果のページの最終オッズ・馬体重で計算し直すと、買い目が入れ替わってしまうため
   { const sd = !isSample && curId() && docs.get(curId()), sp = sd && sd.pred;
+    // 今の買い方（ワイド・馬連＋参考の単勝・馬単）で保存した予想は、見送りも含めてそのまま出す
+    if (a.toshu && a.toshu.twoHorse && hasResult(current) && sp && !sp.blind && sp.two2) {
+      const byU = u => a.rows.find(x => x.h.umaban === +u), cp = L => (L || []).map(t => ({ type: t.type, note: t.note || "", bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) }));
+      const bt = cp(sp.byType), rf = cp(sp.refByType), ax = (sp.axis && byU(sp.axis.umaban)) || a.toshu.anchor;
+      const wd = [...bt, ...rf].filter(t => t.type === "ワイド").flatMap(t => t.bets).flatMap(b => b.combo.split("-").map(Number)).filter(u => !ax || u !== ax.h.umaban).map(byU).filter(Boolean);
+      a.toshu = { ...a.toshu, byType: bt, refByType: rf, anchor: ax, partners: wd.length ? [wd[0]] : a.toshu.partners, skipWhy: sp.verdict === "見送り" ? "発走前の判定" : null, pre: true };
+      a.bets = bt.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))); a.verdict = sp.verdict;
+    } else
     // 前の買い方（券種の並びが今と違う）で保存した予想は、今の買い方で計算し直して出す
     if (a.toshu && hasResult(current) && sp && !sp.blind && sp.byType && sp.byType.length && sp.verdict === "勝負" && sp.byType.map(t => t.type).join() === (a.toshu.byType || []).map(t => t.type).join()) {
       const byU = u => a.rows.find(x => x.h.umaban === +u);
@@ -3029,14 +3048,16 @@ function render() {
           (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（穴A・穴Bが同じ馬：5番人気以下で独自評価も1着の評価も一番上）</div>` :
             `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
-          `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>`;
+          `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
+          (a.toshu.skipWhy ? `<div class="tv-hits0">見送り：${esc(a.toshu.skipWhy)}</div>` : "") +
+          ((a.toshu.refByType || []).length ? `<div class="tv-lb ref">参考（買わない）</div><div class="tv-types ref">${a.toshu.refByType.map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` : "");
       } else bet = "";
       bet += ichiMarks.length ? `<div class="tv-marks2">独自の印　${ichiMarks.map(y => `<span class="nw">${y.mark}${y.h.umaban}${fs(y).replace(/<[^>]+>/g, "").replace(" → ", "→")}</span>`).join("　")}</div>` : "";
       res = ""; topWhy = "";
       // 結果が入ったら、記録している買い目（発走前に出したもの）のうち当たった馬券と配当を出す
       if (pays2 && a.bets && a.bets.length) { const hits = a.bets.map(b => [b, OiModel.settle([b], pays2).ret]).filter(([, v]) => v > 0), sum = hits.reduce((s, [, v]) => s + v, 0);
         res = hits.length ? `<div class="tv-hits"><b>的中</b><br>${hits.map(([b, v]) => `<span class="nw">${b.type} ${esc(b.combo)} <b>${v.toLocaleString()}円</b></span>`).join("　")}<div class="tv-sub">払戻 計${sum.toLocaleString()}円（買い目${OiModel.settle(a.bets, {}).cost.toLocaleString()}円分）</div></div>` : `<div class="tv-why">的中なし（${OiModel.settle(a.bets, {}).cost.toLocaleString()}円分）</div>`; } }
-    $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? "軸と穴" : esc(v)}</span><span class="tv-amt">${ICHI ? (a.toshu && a.toshu.twoHorse ? OiModel.settle(a.bets, {}).cost + "円" : "") : total + "円"}</span></div>
+    $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? (v === "見送り" ? "見送り" : "軸と穴") : esc(v)}</span><span class="tv-amt">${ICHI ? (a.toshu && a.toshu.twoHorse && a.bets.length ? OiModel.settle(a.bets, {}).cost + "円" : "") : total + "円"}</span></div>
       <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
   const tr = a.tri ? [...a.tri.trifecta, ...a.tri.trio] : [];
