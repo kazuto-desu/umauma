@@ -1424,14 +1424,12 @@ details.others[open] { display: grid; gap: 10px }
           // 買うのはワイド300円・馬連200円（軸－穴B）だけ。単勝（穴A）・馬単（穴A→軸）は参考（ユーザーの判断）。
           // 穴Bの単勝が10〜50倍の外なら見送り（記録196Rで、ワイド＋馬連は全体122%、10〜50倍の147Rで約134%。10倍未満は配当が安く、50倍以上は来ない）
           if (B) { const tw = [
-              { type: "ワイド", note: "軸－穴B", bets: [{ ...wide(top1, B), amt: 300 }] },
-              { type: "馬連", note: "軸－穴B", bets: [{ ...umaren(top1, B), amt: 200 }] }];
-            const rf = [
-              { type: "単勝", note: "穴A", bets: [{ type: "単勝", combo: `${Ba.h.umaban}` }] },
-              { type: "馬単", note: "穴A→軸", bets: [umatan(Ba, top1)] }];
+              { type: "ワイド", note: "軸－穴", bets: [{ ...wide(top1, B), amt: 300 }] },
+              { type: "馬連", note: "軸－穴", bets: [{ ...umaren(top1, B), amt: 200 }] }];
+            const rf = []; // 穴A（単勝・馬単）の参考は出さない（ユーザーの判断）
             const bo = B.h.odds, go = bo >= 10 && bo < 50, byT = go ? tw : [];
-            return { verdict: go ? "勝負" : "見送り", reason: go ? `${cutTxt}軸${top1.h.umaban}番・穴B${B.h.umaban}番・穴A${Ba.h.umaban}番` : `${cutTxt}穴B（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
-              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? rf : [...tw, ...rf], skipWhy: go ? null : `穴Bの単勝${bo}倍（10〜50倍の外）`,
+            return { verdict: go ? "勝負" : "見送り", reason: go ? `${cutTxt}軸${top1.h.umaban}番・穴${B.h.umaban}番` : `${cutTxt}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
+              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? rf : [...tw, ...rf], skipWhy: go ? null : `穴の単勝${bo}倍（10〜50倍の外）`,
               anchor: top1, cuts, partners: [B], anaA: Ba, myomi, wideMain: true, twoHorse: true, kuruList: K, rollPick: null }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
@@ -3045,7 +3043,7 @@ function render() {
       if (tA && tB) {
         const tAa = anaAOf(a) || tB;
         bet = `<div class="tv-ichi">軸 ${nm(tA.h.umaban)}${fs(tA)}</div><div class="tv-sub">${tA.popRank0 || "?"}番人気${od(tA)}（オッズ込みの評価1位）</div>` +
-          (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（穴A・穴Bが同じ馬：5番人気以下で独自評価も1着の評価も一番上）</div>` :
+          (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（5番人気以下で独自評価が一番上）</div>` :
             `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
