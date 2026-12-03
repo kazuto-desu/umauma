@@ -438,7 +438,7 @@ table.tr { min-width: 520px }
 .paper .c-tr .tr-blue { background: #dbe8ff; color: #1d4fb8 } .paper .c-tr .tr-red { background: #ffe0dc; color: #b3261e }
 .paper .c-tk { height: 78px; text-align: center; font-weight: 700; line-height: 1.35 }
 .paper .c-past { height: 86px; position: relative } .paper .c-past .fin { position: absolute; right: 4px; top: 2px; font-size: 22px; font-weight: 800 }
-.paper .c-past .fin.t { color: #c4161c } .paper .c-past .l1 { font-weight: 700 } .paper .c-past .s { font-size: 10.5px; color: #333 }
+.paper .c-past .fin.t { color: #c4161c } .paper .c-past .pc { font-family: var(--f-body); font-size: 10px; padding: 0 3px; border-radius: 3px; color: #fff } .paper .c-past .pc-S { background: #1d4fb8 } .paper .c-past .pc-H { background: #c4161c } .paper .c-past .l1 { font-weight: 700 } .paper .c-past .s { font-size: 10.5px; color: #333 }
 .paper .c-cm { flex: 1; min-height: 92px; font-size: 10.5px; line-height: 1.45; overflow: visible; word-break: break-all } .paper .c-cm b { color: #c4161c }
 .paper .lab .h-waku { height: 40px } .paper .lab .h-mark { height: 58px } .paper .lab .h-name { height: 150px } .paper .lab .h-info { height: 64px } .paper .lab .h-odds { height: 66px }
 .paper .lab .h-tr { height: 74px } .paper .lab .h-tk { height: 78px } .paper .lab .h-past { height: 86px } .paper .lab .h-cm { flex: 1; min-height: 92px }
@@ -1028,6 +1028,11 @@ details.others[open] { display: grid; gap: 10px }
       Object.assign(X, { 人気なのに厩舎印が弱い: b(pr <= 3 && r.h.stable_comment && !["◎", "○"].includes(mk)), 前走人気薄で好走: b(l1 && l1.pop >= 5 && l1.finish <= 3),
         初めての競馬場: b(L.length && race.venue && !L.some(q => q.venue === race.venue)), 牝馬: b(/牝/.test(sxa)), 三歳: b(/[^0-9]3$|^3|牡3|牝3|セ3|せん3/.test(sxa)), 少頭数の人気馬: b(pr <= 3 && rows.length <= 10) });
       // 穴の「そろい」：6番人気以下で、調教も厩舎の話も良い馬（記録で6番人気以下全体の約2倍、3着内23%）
+      // 過去走のペース：スロー（S）を後ろ半分から3着内に来た走（差しに不利な流れで好走）、ハイ（H）を後ろから好走した走
+      { const P3 = (r.h.last3 || []).filter(q => q && q.pace && q.first_corner && q.field && q.finish), ps = q => (q.first_corner - 1) / Math.max(1, q.field - 1);
+        X.スローを差して好走 = P3.some(q => q.pace === "S" && ps(q) >= 0.5 && q.finish <= 3) ? 1 : 0;
+        X.ハイを差して好走 = P3.some(q => q.pace === "H" && ps(q) >= 0.5 && q.finish <= 3) ? 1 : 0;
+        X.スローを先行して好走 = P3.some(q => q.pace === "S" && ps(q) <= 0.3 && q.finish <= 3) ? 1 : 0; }
       r.popRank0 = pr; r.soroi = pr >= 6 && X.調教と厩舎がそろう === 1;
       r.age3mix = X.三歳 === 1 && rows.some(z => { const m = (z.h.sex_age || "").match(/(\d+)/); return m && +m[1] >= 4; });
       // 対戦成績：同じレース（競馬場・開催日・距離が同じ過去走）を走った馬どうしの着順
@@ -1711,6 +1716,9 @@ details.others[open] { display: grid; gap: 10px }
         // 馬場状態：「3浦④ 7.16」の丸数字は良、黒丸数字は重、ただの数字は稍重か不良（見分けられない）
         baba: (m => !m ? null : /[①-⑳]/.test(m[1]) ? "良" : /[❶-❿⓫-⓴]/.test(m[1]) ? "重" : "稍・不")(head.match(/^\d*\S([①-⑳❶-❿⓫-⓴]|\d+)\s/)),
         agari: paceIdx >= 0 && /-([\d.]+)$/.test(seg[paceIdx]) ? +seg[paceIdx].match(/-([\d.]+)$/)[1] : null,
+        // そのレースのペース（H・M・S）と前半3F（「H 36.5-42.1」の H と 36.5）
+        pace: paceIdx >= 0 && /^([HMS])\s/.test(seg[paceIdx]) ? seg[paceIdx][0] : null,
+        front3f: paceIdx >= 0 && /^(?:[HMS]\s)?([\d.]+)-/.test(seg[paceIdx]) ? +seg[paceIdx].match(/^(?:[HMS]\s)?([\d.]+)-/)[1] : null,
         venue, surface: dm ? dm[2] : null, date: (head.match(/\s(\d{1,2})\.(\d{1,2})\s/) || []).slice(1, 3).map(Number).join(".") || null,
         _trial: isTrial ? { rank: finish, time: dm && dm[4] ? +dm[4] : null, going: dm ? dm[3] : null,
           last3f: (seg[paceIdx] || "").match(/-([\d.]+)$/) ? +(seg[paceIdx].match(/-([\d.]+)$/)[1]) : null, body_weight: bw, kind: head.match(/(\S*試験)/)[1] } : null,
@@ -1779,7 +1787,7 @@ details.others[open] { display: grid; gap: 10px }
       const past = parsePast(t, s + 8, to);
       const races = past.filter(p => !p._trial);
       const trial = past.filter(p => p._trial && /能力試験/.test(p._trial.kind)).slice(-1)[0];
-      h.last3 = past.map(p => ({ finish: p.finish, pop: p.pop, margin: p.margin, dist: p.dist, first_corner: p.first_corner, venue: p.venue, surface: p.surface, passing: p.passing, field: p.field, rider: p.rider, time: p.time, cls: p.cls, date: p.date, agari: p.agari, kin: p.kin, baba: p.baba, clsRaw: p.clsRaw }));
+      h.last3 = past.map(p => ({ finish: p.finish, pop: p.pop, margin: p.margin, dist: p.dist, first_corner: p.first_corner, venue: p.venue, surface: p.surface, passing: p.passing, field: p.field, rider: p.rider, time: p.time, cls: p.cls, date: p.date, agari: p.agari, pace: p.pace, front3f: p.front3f, kin: p.kin, baba: p.baba, clsRaw: p.clsRaw }));
       h.debut = races.length === 0;
       if (h.debut && trial) h.trial = { ...trial._trial };
       const lastReal = races.slice(-1)[0];
@@ -2393,7 +2401,7 @@ function renderPaper(a, order) {
     const L = (h.last3 || []).filter(q => q && q.venue !== "調教試験").slice(-3).reverse();
     const past = [0, 1, 2].map(i => { const q = L[i]; if (!q) return `<div class="cell c-past"><span class="s">${i === 0 ? (h.debut ? "初出走" : "") : ""}</span></div>`;
       return `<div class="cell c-past"><div class="fin${q.finish <= 3 ? " t" : ""}">${q.finish ?? "-"}</div><div class="l1">${esc(q.venue || "")}${q.dist || ""}${q.surface === "芝" ? "芝" : ""}</div>
-        <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
+        <div class="s">${q.pop ? q.pop + "人" : ""}${q.field ? "・" + q.field + "頭" : ""}</div><div class="s">${q.pace === "S" || q.pace === "H" ? `<b class="pc pc-${q.pace}">${q.pace}</b> ` : ""}${q.passing && q.passing.length ? q.passing.join("-") : q.corner4 ? "4角" + esc(q.corner4) : ""}</div>
         <div class="s">${q.margin != null ? (q.margin <= 0 ? "勝" : q.margin.toFixed(1) + "差") : ""}${q.speed ? " S" + q.speed : ""}</div><div class="s">${esc(q.rider || "")}</div></div>`; }).join("");
     const two = twoA && x === twoA ? "軸" : twoB && x === twoB ? (twoAa && twoAa !== twoB ? "穴B" : "穴") : twoAa && x === twoAa ? "穴A" : "";
     const mk = x.mark || "", tk = x.kuzure ? "崩れる" : x.kuru || "", pop = x.h ? popOf(x) : "";
