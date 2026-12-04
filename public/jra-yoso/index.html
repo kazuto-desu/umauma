@@ -1624,8 +1624,10 @@ details.others[open] { display: grid; gap: 10px }
     // 騎手名は縦書きで1文字ずつ並ぶ。「ー」は「|」になってコピーされる（マ|カ → マーカ）
     const metas = idx.map(s => {
       let j = s - 1; const chars = [];
-      while (j > from && !/\t/.test(t[j]) && chars.length < 6) { chars.unshift(t[j]); j--; }
-      const cell = t[j].split("\t"); let blinker = false, wt = cell[0];
+      // 「56\t菊」の行（重量と騎手の1文字目）まで戻る。貼り付けでタブが消えて「56 菊」「56菊」になっていても読む
+      const WJ = /^(\d{2}(?:\.\d)?)[\t ]*([^\d\s.]\S*)$/;
+      while (j > from && !/\t/.test(t[j]) && !WJ.test(t[j]) && chars.length < 6) { chars.unshift(t[j]); j--; }
+      const cell = /\t/.test(t[j]) ? t[j].split("\t") : (m => m ? [m[1], m[2]] : [t[j]])(t[j].match(WJ)); let blinker = false, wt = cell[0];
       if (cell[0] === "B") { blinker = true; j--; wt = t[j]; }
       let q = j - 1, apprentice = "", style = "", cpu = "", rt = null;
       if (/^[▲△☆◇★]$/.test(t[q])) { apprentice = t[q]; q--; }
