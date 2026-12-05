@@ -1807,7 +1807,9 @@ details.others[open] { display: grid; gap: 10px }
       return h;
     });
 
-    if (!horses.length && t.some(x => /^逃\d+先\d+差\d+追\d+$/.test(x))) { horses = parseJRA(t, 0, cardEnd, race); race.jra = true; }
+    // 中央の能力表：調教や厩舎の話のページが能力表より前に貼られていても読めるように、能力表の始まりより後ろにある区切りまでを範囲にする
+    if (!horses.length && t.some(x => /^逃\d+先\d+差\d+追\d+$/.test(x))) { const j0 = t.findIndex(x => /^逃\d+先\d+差\d+追\d+$/.test(x)), later = ends.filter(e => e > j0);
+      horses = parseJRA(t, 0, later.length ? Math.min(...later) : t.length, race); race.jra = true; }
     if (iTrn > 0) readTraining(t, iTrn, iCmt > iTrn ? iCmt : t.length, horses);
     const readCmt = () => { if (iCmt > 0) {
       for (let i = iCmt; i < (iRes > iCmt ? iRes : t.length); i++) {
