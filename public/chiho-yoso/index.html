@@ -1671,6 +1671,44 @@ details.others[open] { display: grid; gap: 10px }
     return out;
   }
 
+  function readUmakatsu(t, horses) {
+    const nz = s => String(s || "").replace(/[\s　]/g, ""), byName = n => horses.find(h => nz(h.name) === nz(n)) || null;
+    const L = t.map(x => String(x || "").trim());
+    // 1) 馬解説：「◎【ケイキカーネ】」の後の記者の解説と、「【川田師】「…」」の調教師コメント。段組みで順番が崩れるので、調教師名でも照合する
+    const ev = [];
+    for (let i = 0; i < L.length; i++) {
+      const hm = L[i].match(/^([◎○▲△注穴☆])?\s*【([^】]+)】$/);
+      if (hm && !/師$/.test(hm[2]) && byName(hm[2])) { const desc = []; for (let k = i + 1; k < L.length && desc.length < 6; k++) { if (/^【|^[◎○▲△注穴☆]?\s*【/.test(L[k]) || !L[k]) break; desc.push(L[k]); }
+        ev.push({ kind: "h", h: byName(hm[2]), mark: hm[1] || "", desc: nz(desc.join("")) }); continue; }
+      const cm = L[i].match(/^【([^】]+?)師】\s*(.*)$/);
+      if (cm) { let s = cm[2]; for (let k = i + 1; k < L.length && !/」/.test(s) && k < i + 12; k++) { if (/^【|^[◎○▲△注穴☆]\s*【|自動調整|レ\s*ー\s*ス|◆|︻/.test(L[k])) break; s += L[k]; }
+        ev.push({ kind: "c", tr: nz(cm[1]), text: nz(s).replace(/^「/, "").replace(/」.*$/, "") }); }
+    }
+    const got = new Map(), trOf = h => nz(h.trainer).replace(/^[（(][^）)]*[）)]/, "");
+    let last = null;
+    for (const e of ev) {
+      if (e.kind === "h") { last = e.h; e.h.umakatsu = { ...(e.h.umakatsu || {}), mark: e.mark, desc: e.desc }; continue; }
+      const okT = h => { const T = trOf(h); return !!T && (T.startsWith(e.tr) || e.tr.startsWith(T)); };
+      let h = last && !got.has(last) && okT(last) ? last : null;
+      if (!h) { const cands = horses.filter(x => okT(x) && !got.has(x)); if (cands.length === 1) h = cands[0]; }
+      if (!h && last && !got.has(last) && !trOf(last)) h = last;
+      if (h) { got.set(h, e.text); h.umakatsu = { ...(h.umakatsu || {}), cmt: e.text, trainer: e.tr }; }
+    }
+    // 2) 追い切りチェック：「馬名（短評・Ｂ）」と「馬名 文章…」
+    for (let i = 0; i < L.length; i++) {
+      const h = horses.find(x => x.name && L[i].startsWith(x.name)); if (!h) continue;
+      const rest = L[i].slice(h.name.length).trim();
+      if (!rest) { const g = (L[i + 1] || "").match(/^[（(]([^・）)]+)・([Ａ-ＥA-E])[）)]$/); if (g) h.umakatsu = { ...(h.umakatsu || {}), short: g[1], grade: g[2].replace(/[Ａ-Ｅ]/, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)) }; continue; }
+      if (/^[ 　]/.test(L[i].slice(h.name.length))) {
+        let s = rest; for (let k = i + 1; k < L.length && k < i + 6; k++) { if (horses.some(x => x.name && L[k].startsWith(x.name + " ")) || /チェック|競馬用語/.test(L[k]) || !L[k]) break; s += L[k]; }
+        h.umakatsu = { ...(h.umakatsu || {}), check: nz(s) };
+      }
+    }
+    // 3) 今の材料に回す：調教師コメント→厩舎の話（競馬ブックの厩舎の話が無い時だけ）、短評＋追い切りチェック→調教（無い時だけ）
+    horses.forEach(h => { const u = h.umakatsu; if (!u) return;
+      if (u.cmt && !(h.stable_comment && h.stable_comment.text)) h.stable_comment = { mark: "", text: u.cmt, src: "うまかつ" };
+      if ((u.short || u.check) && !h.training) h.training = [u.short, u.check].filter(Boolean).join("。"); });
+  }
   function findSection(t, header, testNext) {
     for (let i = 0; i < t.length; i++)
       if (t[i] === header && t.slice(i + 1, i + 10).some(testNext)) return i;
@@ -1981,10 +2019,12 @@ details.others[open] { display: grid; gap: 10px }
         }
       }
     }
+    // 佐賀の無料ネット新聞「うまかつ.net」：調教師のコメント（厩舎の話の代わり）・記者の解説・追い切りの短評（調教の代わり）を馬名で付ける
+    if (horses.length && t.some(x => /うまかつ/.test(x))) readUmakatsu(t, horses);
     return { race, horses, payouts };
   }
 
-  const api = { parse, tokens, readTraining };
+  const api = { parse, tokens, readTraining, readUmakatsu };
   if (typeof module !== "undefined") module.exports = api; else root.OiParser = api;
 })(this);
 </script>
@@ -3179,17 +3219,17 @@ function parseNow() {
 // 結果ページかどうか：「払戻金」か、「着差」だけの見出し行。厩舎の話の「着差以上に強い競馬」などで結果と間違えないように
 const isResultPage = t => /払戻金|(?:^|\n)\s*着\s*差\s*(?:\n|$)/.test(t);
 const KINDS = [["出馬表", t => /(?:^|\n)\s*(牡|牝|セン?)\d{1,2}\s*(?:\n|$)|逃\d+先\d+差\d+追\d+/.test(t)], ["見出し", t => /\d+回\S+?\d+日目/.test(t) && !/逃\d+先\d+差\d+追\d+/.test(t)], ["調教", t => /\n\s*\d+\t[^\t\n]+\t[^\t\n]+\t?(→|↗|↘)/.test(t)],
-  ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t)], ["ポイント", t => /ポイント\s*\n\s*枠\s*\n\s*番\t馬\s*\n\s*番\t馬\s*名\s*\n\s*ポイント/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["レース結果", isResultPage]];
+  ["うまかつ", t => /うまかつ/.test(t)], ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t) && !/うまかつ/.test(t)], ["ポイント", t => /ポイント\s*\n\s*枠\s*\n\s*番\t馬\s*\n\s*番\t馬\s*名\s*\n\s*ポイント/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["レース結果", isResultPage]];
 // 「1R ２歳未勝利」、または中央のスマホの出馬表「09：45\t福島」の次の行の「1」
 const raceNo = t => { const m = t.match(/(?:^|\n)[ \t\u3000]*(\d{1,2})R[ \t\u3000]+\S/) || t.match(/(?:^|\n)\d{1,2}[：:]\d{2}\t(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)[ \t]*\r?\n[ \t]*(\d{1,2})[ \t]*(?:\r?\n|$)/); return m ? m[1] : null; };
 // 項目ごとの貼り付けボタン。押した項目の欄だけ出す
-const SLOTS = [["出馬表", "過去走（能力表）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["ポイント", "ポイント（記者）"], ["レース結果", "結果"]];
+const SLOTS = [["出馬表", "過去走（能力表）"], ["うまかつ", "うまかつ（佐賀）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["ポイント", "ポイント（記者）"], ["レース結果", "結果"]];
 let slotKind = null;
 function chips() {
   const have = new Set(pages.flatMap(p => p.kinds));
   const rn = current && !isSample && current.race.no ? `${current.race.venue || ""}${current.race.no}R` : (pages[0] && pages[0].no ? pages[0].no + "R" : "");
   $("#chips").innerHTML = (rn ? `<span class="rn">${esc(rn)}</span>` : "") +
-    SLOTS.map(([k, label]) => `<button type="button" data-slot="${k}" class="${have.has(k) ? "done" : ""}${slotKind === k ? " open" : ""}" aria-pressed="${slotKind === k}">${have.has(k) ? "✓ " : ""}${label}</button>`).join("");
+    SLOTS.filter(([k]) => k !== "うまかつ" || have.has(k) || (current && current.race && current.race.venue === "佐賀")).map(([k, label]) => `<button type="button" data-slot="${k}" class="${have.has(k) ? "done" : ""}${slotKind === k ? " open" : ""}" aria-pressed="${slotKind === k}">${have.has(k) ? "✓ " : ""}${label}</button>`).join("");
 }
 function openSlot(k) {
   if (k === "レース結果") { showTab("res"); setTimeout(() => $("#rsrc").focus(), 0); return; }
