@@ -1064,7 +1064,7 @@ details.others[open] { display: grid; gap: 10px }
   function multiScore(rows, W, cfg) {
     if (!W) return;
     const a3 = (cfg || CFG).age3MixBonus || 0;
-    const z = rows.map(r => W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (r.multiX[f] || 0), 0) + (r.age3mix ? a3 : 0) + (r.babaAdj || 0) + (r.nigeAdj || 0));
+    const z = rows.map(r => W.b + MULTI_F.reduce((s, f) => s + (W.w[f] || 0) * (r.multiX[f] || 0), 0) + (r.age3mix ? a3 : 0) + (r.babaAdj || 0) + (r.nigeAdj || 0) + (r.streakAdj || 0));
     // レースの中で3着内の確率の合計が3頭分（少頭数は頭数分）になるようにそろえる
     const target = Math.min(3, rows.length); let lo = -10, hi = 10;
     for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, s = z.reduce((t, v) => t + sig(v + m), 0); if (s > target) hi = m; else lo = m; }
@@ -1080,7 +1080,7 @@ details.others[open] { display: grid; gap: 10px }
   const DOK_W0 = {"b":-0.954,"w":{"過去走の強さ":0.986,"過去走なし":0.146,"前に行く":0.325,"調教好評":0.2,"調教不評":-0.484,"調教タイム上位":0.246,"一杯":-0.302,"強め":0.067,"厩舎二重丸":0.185,"厩舎三角":-0.419,"厩舎前向き":0.204,"厩舎消極的":-0.034,"体重大幅増":-0.04,"体重大幅減":0.085,"休み明け":-0.043,"転入初戦":0.016,"減量騎手":-0.058,"捲り":-0.043,"後方一辺倒":-0.159,"堅実":0.322,"大敗続き":-0.209,"調教と厩舎がそろう":0.175,"調教と厩舎が食い違う":-0.237,"弱いのに調教だけ良い":-0.196,"休み明けで体重増":0.233,"前走凡走で厩舎も弱気":-0.158,"前走凡走でも厩舎は前向き":0.097,"前回より時計が速い":-0.118,"前回より時計が遅い":-0.202,"前走好走で時計も速い":0.276,"前走好走で時計が落ちた":-0.03,"追っても時計が出ない":0,"楽に時計を保った":0,"楽にして時計も落ちた":0,"強めで時計を詰めた":0,"前走好走で追い方込みで落ちた":0,"前走人気薄で好走":-0.183,"初めての競馬場":0.119,"牝馬":-0.33,"三歳":0.01,"人気が上の馬に前に先着":-0.379,"中央所属":0.044,"先行上位":0.305,"末脚上位":0.258,"ハイペースで末脚上位":0.072,"スローで先行上位":0.043,"ハイペースで先行上位":0.056,"スローで末脚上位":0.031,"古馬混合の3歳":0.036}};
   function dokScore(rows, W) {
     if (!W || rows.some(r => !r.multiX)) return;
-    const z = rows.map(r => { const X = { ...r.multiX, 古馬混合の3歳: r.age3mix ? 1 : 0 }; return W.b + DOK_F.reduce((s, f) => s + (W.w[f] || 0) * (X[f] || 0), 0) + (r.babaAdj || 0) + (r.nigeAdj || 0); });
+    const z = rows.map(r => { const X = { ...r.multiX, 古馬混合の3歳: r.age3mix ? 1 : 0 }; return W.b + DOK_F.reduce((s, f) => s + (W.w[f] || 0) * (X[f] || 0), 0) + (r.babaAdj || 0) + (r.nigeAdj || 0) + (r.streakAdj || 0); });
     const target = Math.min(3, rows.length); let lo = -10, hi = 10;
     for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, s = z.reduce((t, v) => t + sig(v + m), 0); if (s > target) hi = m; else lo = m; }
     rows.forEach((r, i) => { r.qd = sig(z[i] + lo); });
@@ -1261,6 +1261,8 @@ details.others[open] { display: grid; gap: 10px }
         return { nige: Q.filter(q => q.first_corner === 1).length, pos: Q.reduce((s, q) => s + (q.first_corner - 1) / Math.max(1, q.field - 1), 0) / Q.length }; };
       const I = rows.map(inf), many = I.filter(v => v && v.nige >= 2).length >= 2;
       rows.forEach((r, i) => { const v = I[i]; r.nigeAdj = !many || !v ? 0 : v.nige >= 2 && (r.popRank0 || 99) <= 3 ? -(cfg.nigeAdj ?? 0) : v.nige === 0 && v.pos <= 0.3 ? (cfg.nigeAdj ?? 0) : 0; }); } // 今は0（記録200Rの試算で下がったので、記録が増えるまで待つ。ユーザーの判断）
+    // 同じ日・同じ競馬場で、直前から2レース以上続けて3着内に来ている馬番は少し下げる（ユーザーの判断。記録34開催日で、2回連続の後は見込みの0.77倍・3回以上は0.68倍。偶然の幅あり）
+    rows.forEach(r => { const st = (opts.ubStreak && opts.ubStreak[r.h.umaban]) || 0; r.streakAdj = st >= 2 ? -(cfg.ubStreakPen ?? 0.15) : 0; r.ubStreak = st; });
     multiScore(rows, cfg.multiW || MULTI_W0, cfg); winScore(rows, cfg.winW || WIN_W0, cfg); dokScore(rows, cfg.dokW || DOK_W0);
 
     // 組み合わせ：推定確率と、市場の確率から推定した配当
@@ -2314,7 +2316,7 @@ function snapPred(a, blind) {
 function blindAnalyze(race) {
   const c = clone(race);
   c.horses.forEach(h => { if (h.bw_diff_input == null && h.result) h.bw_diff_input = h.result.bw_diff; delete h.result; });
-  return OiModel.analyze(c, { frontBias: APPC.kind === "jra" ? frontValFor(c) : c.race.weather === "雨" ? 2 : "auto", courseOverrides: courseOv, cfg: APPC.modelCfg, wakuBias: wakuBiasFor(race) });
+  return OiModel.analyze(c, { frontBias: APPC.kind === "jra" ? frontValFor(c) : c.race.weather === "雨" ? 2 : "auto", courseOverrides: courseOv, cfg: APPC.modelCfg, wakuBias: wakuBiasFor(race), ubStreak: ubStreakFor(race) });
 }
 const hasResult = race => race.horses.some(h => h.result && h.result.finish);
 // 開催日が今日（日本時間）より前のレースは、発走前に予想したものではないので「後から検証」として記録する
@@ -2323,7 +2325,7 @@ function makeDoc(id, src, pg, date) {
   race.horses.forEach(h => Object.keys(h).forEach(k => { if (k[0] === "_" && k !== "_oddsEdited") delete h[k]; }));
   const res = hasResult(race), old = docs.get(id);
   const waiting = race.horses.some(h => !h.scratched && !(h.odds > 0));
-  const pred = waiting && !res ? null : !res ? Object.assign(snapPred(OiModel.analyze(clone(src), { frontBias: frontValFor(src), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(src), wakuBias: wakuBiasFor(src) }), !!date && date < todayJST()), { baba: String(frontValFor(src)) }) : (old && old.pred) || snapPred(blindAnalyze(race), true);
+  const pred = waiting && !res ? null : !res ? Object.assign(snapPred(OiModel.analyze(clone(src), { frontBias: frontValFor(src), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(src), wakuBias: wakuBiasFor(src), ubStreak: ubStreakFor(src) }), !!date && date < todayJST()), { baba: String(frontValFor(src)) }) : (old && old.pred) || snapPred(blindAnalyze(race), true);
   const pays = race.payouts && Object.keys(race.payouts).length ? race.payouts : null;
   const settle = res && pred ? { ...OiModel.settle(pred.bets, pays || {}), noPayout: !pays } : null;
   const body = { date, venue: race.race.venue || APPC.defVenue, no: +race.race.no, name: race.race.name || "", race, pages: pg.map(p => ({ no: p.no, kinds: p.kinds, text: p.text })), pred, settle, hasResult: res };
@@ -2362,7 +2364,7 @@ function twoBetsOf(id, d) {
   if (!p.blind && p.two2) return (p.byType || []).flatMap(t => t.bets);
   if (!p.blind && p.byType && p.byType.map(t => t.type).join() === TWO_TYPES) return p.byType.flatMap(t => t.bets);
   const c = twoCache.get(id); if (c && c.at === d.race) return c.bets;
-  let bets = null; try { const a = OiModel.analyze(clone(d.race), { frontBias: frontValFor(d.race), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(d.race), wakuBias: wakuBiasFor(d.race) });
+  let bets = null; try { const a = OiModel.analyze(clone(d.race), { frontBias: frontValFor(d.race), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(d.race), wakuBias: wakuBiasFor(d.race), ubStreak: ubStreakFor(d.race) });
     if (a.toshu && a.toshu.twoHorse) bets = a.toshu.byType.flatMap(t => t.bets); } catch (e) {}
   twoCache.set(id, { at: d.race, bets }); return bets;
 }
@@ -2852,6 +2854,15 @@ function renderBias(date, venue, upto) {
     <p class="hint ex">脚質は最初のコーナーの位置で分けています（1番手＝逃げ、頭数の1/3以内＝先行、2/3以内＝差し、それより後ろ＝追込）。過去平均は、この日より前に記録した${P.races}レース（同じ${esc(going)}は${G.races}レース）です。</p>`;
 }
 // コースの枠の傾向：同じ競馬場・距離の記録（このレース以外）で、馬番の内側3分の1・外側3分の1が、オッズの見込みの何倍3着内に来たか
+// 同じ日・同じ競馬場で、直前のレースから続けて3着内に来ている馬番の回数（連続が切れたら止める）。2回以上続いた馬番を少し下げるのに使う
+function ubStreakFor(race) {
+  if (!race || !race.race || !race.race.venue || !race.race.no) return null;
+  let date = $("#date").value; for (const d of docs.values()) if (d.race === race) { date = d.date; break; }
+  const same = [...docs.values()].filter(d => d.date === date && d.venue === race.race.venue && d.hasResult && d.race), byNo = new Map(same.map(d => [d.no, d]));
+  const out = {}; const no = +race.race.no;
+  for (let u = 1; u <= 18; u++) { let st = 0; for (let k = no - 1; k >= 1; k--) { const d = byNo.get(k); if (!d) break; const h = d.race.horses.find(x => x.umaban === u); if (h && h.result && h.result.finish && h.result.finish <= 3) st++; else break; } if (st) out[u] = st; }
+  return out;
+}
 function wakuBiasFor(race) {
   if (!race || !race.race || !race.race.venue || !race.race.distance) return null;
   const R = race.race, g = { in: [0, 0], out: [0, 0] }; let n = 0;
@@ -2917,7 +2928,7 @@ function renderInfoFx(a, waiting) {
   const bare = clone(current);
   bare.horses.forEach(h => { delete h.training; delete h.trainingArrow; delete h.workouts; delete h.trainingNote; h.stable_comment = { mark: "", text: "" }; delete h.paddock; delete h.paperMarks; });
   if (waiting) { const po = OiModel.preOdds(bare.horses); bare.horses.forEach(h => { if (!h.scratched && !(h.odds > 0)) h.odds = (a.rows.find(x => x.h.umaban === h.umaban) || {}).oddsShown || po[h.umaban]; }); }
-  const b = OiModel.analyze(bare, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current) });
+  const b = OiModel.analyze(bare, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current), ubStreak: ubStreakFor(current) });
   const lines = [];
   const vA = a.verdict.replace(/^仮・/, ""), vB = b.verdict;
   if (vA !== vB) lines.push(`判定：${vB} → <b>${vA}</b>`);
@@ -2969,12 +2980,12 @@ function render() {
   const r = current.race;
   const waiting = current.horses.some(h => !h.scratched && !(h.odds > 0));
   let a;
-  if (!waiting) a = OiModel.analyze(current, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current) });
+  if (!waiting) a = OiModel.analyze(current, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current), ubStreak: ubStreakFor(current) });
   else {
     // オッズ発表前：過去走・本紙の印から「予想オッズ」を作って、仮の判定を出す（オッズが入ったら本番の判定に変わる）
     const tmp = clone(current), po = OiModel.preOdds(tmp.horses);
     tmp.horses.forEach(h => { if (!h.scratched && !(h.odds > 0)) { h.odds = h.predOdds || po[h.umaban]; h._pseudo = true; } }); // 競馬ブックの予測オッズがあればそれを使う
-    a = OiModel.analyze(tmp, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current) });
+    a = OiModel.analyze(tmp, { frontBias: frontValFor(current), cfg: APPC.modelCfg, courseOverrides: courseOv, courseData: courseDataFor(current), wakuBias: wakuBiasFor(current), ubStreak: ubStreakFor(current) });
     a.rows.forEach(x => { if (x.h._pseudo) x.pseudo = x.h.odds; x.oddsShown = x.h.odds; x.h = current.horses.find(c => c.umaban === x.h.umaban); });
     Object.assign(a, { verdict: "仮・" + a.verdict, reason: `オッズ発表前の仮予想（${current.horses.some(h => h.predOdds) ? "競馬ブックの予測オッズ" : "過去走から作った予想オッズ"}で計算）。${a.reason}` });
   }
