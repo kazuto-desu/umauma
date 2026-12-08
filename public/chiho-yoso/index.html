@@ -1470,6 +1470,8 @@ details.others[open] { display: grid; gap: 10px }
               { type: "馬連", note: "軸－穴", bets: [{ ...umaren(ax, B), amt: 200 }] }];
             const rf = []; // 穴A（単勝・馬単）の参考は出さない（ユーザーの判断）
             const bo = B.h.odds, go = bo >= 10 && bo < 50, byT = go ? tw : [];
+            const axMid = ax.h.odds >= (cfg.axMidLo ?? 2) && ax.h.odds < (cfg.axMidHi ?? 3), tierDown = t => axMid ? ({ 超勝負: "勝負", 勝負: "通常" }[t] || t) : t;
+            const tier0 = bo < (cfg.choOdds ?? 15) && B.dokRank <= (cfg.choDok ?? 3) ? "超勝負" : bo < (cfg.shobuOdds ?? 20) ? "勝負" : "通常";
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
@@ -1478,7 +1480,8 @@ details.others[open] { display: grid; gap: 10px }
               anchor: ax, axSwap: ax !== top1 ? (fav1 ? fav1.h.umaban : null) : null, cuts: cuts.filter(r => r !== ax), partners: [B], anaA: Ba, myomi, oana, wideMain: true, twoHorse: true, kuruList: K, rollPick: null,
               // 勝負レース／通常レース（目印だけ。買い目は同じ）：穴の単勝が10〜20倍なら勝負レース、20〜50倍なら通常レース（ユーザーの判断。記録257Rで、10〜20倍の121Rは153%・20〜50倍の136Rは66%。前半・後半とも同じ傾向）
               // 超勝負（目印だけ）：勝負レースのうち、穴の単勝が15倍未満で、穴の独自評価が全体の3位以内（ユーザーの判断。勝負レース135Rのうち50Rで197%・前半203%・後半192%、残りの勝負レースは120%）
-              tier: go ? (bo < (cfg.choOdds ?? 15) && B.dokRank <= (cfg.choDok ?? 3) ? "超勝負" : bo < (cfg.shobuOdds ?? 20) ? "勝負" : "通常") : null }; } }
+              // 軸の単勝が2〜3倍（抜けていない1番人気）なら区分を1段下げる（ユーザーの判断。記録302Rで2〜3倍の83Rは61%・前半78%・後半49%、穴の3着内が20%と低い。下げると超勝負176%→213%）
+              tier: go ? tierDown(tier0) : null, tierDown: go && tierDown(tier0) !== tier0 ? tier0 : null }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
@@ -2299,6 +2302,7 @@ function snapPred(a, blind) {
     refByType: a.toshu && a.toshu.refByType ? a.toshu.refByType.map(t => ({ type: t.type, note: t.note, bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) })) : null,
     two2: !!(a.toshu && a.toshu.refByType),
     tier: a.toshu && a.toshu.twoHorse ? a.toshu.tier || null : null,
+    tierDown: a.toshu && a.toshu.twoHorse ? a.toshu.tierDown || null : null,
     byType: a.toshu && a.toshu.byType ? a.toshu.byType.map(t => ({ type: t.type, note: t.note, bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) })) : null,
     kuruPlan: a.toshu && a.toshu.kuruPlan ? a.toshu.kuruPlan.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
     sanren: a.toshu && a.toshu.sanren ? a.toshu.sanren.bets.map(b => ({ type: b.type, combo: b.combo })) : null,
@@ -3010,7 +3014,7 @@ function render() {
       const byU = u => a.rows.find(x => x.h.umaban === +u), cp = L => (L || []).map(t => ({ type: t.type, note: t.note || "", bets: t.bets.map(b => ({ type: b.type, combo: b.combo, ...(b.amt ? { amt: b.amt } : {}) })) }));
       const bt = cp(sp.byType), rf = cp(sp.refByType), ax = (sp.axis && byU(sp.axis.umaban)) || a.toshu.anchor;
       const wd = [...bt, ...rf].filter(t => t.type === "ワイド").flatMap(t => t.bets).flatMap(b => b.combo.split("-").map(Number)).filter(u => !ax || u !== ax.h.umaban).map(byU).filter(Boolean);
-      a.toshu = { ...a.toshu, byType: bt, refByType: rf, anchor: ax, partners: wd.length ? [wd[0]] : a.toshu.partners, skipWhy: sp.verdict === "見送り" ? "発走前の判定" : null, pre: true, tier: sp.verdict === "見送り" ? null : sp.tier !== undefined ? sp.tier : a.toshu.tier };
+      a.toshu = { ...a.toshu, byType: bt, refByType: rf, anchor: ax, partners: wd.length ? [wd[0]] : a.toshu.partners, skipWhy: sp.verdict === "見送り" ? "発走前の判定" : null, pre: true, tier: sp.verdict === "見送り" ? null : sp.tier !== undefined ? sp.tier : a.toshu.tier, tierDown: sp.verdict === "見送り" ? null : sp.tier !== undefined ? sp.tierDown || null : a.toshu.tierDown };
       a.bets = bt.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))); a.verdict = sp.verdict;
     } else
     // 前の買い方（券種の並びが今と違う）で保存した予想は、今の買い方で計算し直して出す
@@ -3162,7 +3166,7 @@ function render() {
             `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
-          (a.toshu.tier ? `<div class="tv-sub">${a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収120〜150%）" : "通常レース：穴の単勝が20〜50倍（記録では回収77%）"}</div>` : "") +
+          (a.toshu.tier ? `<div class="tv-sub">${a.toshu.tierDown ? `本来は${a.toshu.tierDown}レースだが、軸の単勝が2〜3倍なので1段下げ（記録では2〜3倍の軸は回収61%）` : a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収120〜150%）" : "通常レース：穴の単勝が20〜50倍（記録では回収77%）"}</div>` : "") +
           (a.toshu.skipWhy ? `<div class="tv-hits0">見送り：${esc(a.toshu.skipWhy)}</div>` : "") +
           ((a.toshu.refByType || []).length ? `<div class="tv-lb ref">参考（買わない）</div><div class="tv-types ref">${a.toshu.refByType.map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` : "");
       } else bet = "";
