@@ -1474,18 +1474,21 @@ details.others[open] { display: grid; gap: 10px }
               { type: "ワイド", note: "軸－穴", bets: [{ ...wide(ax, B), amt: 300 }] },
               { type: "馬連", note: "軸－穴", bets: [{ ...umaren(ax, B), amt: 200 }] }];
             const rf = []; // 穴A（単勝・馬単）の参考は出さない（ユーザーの判断）
-            const bo = B.h.odds, go = bo >= 10 && bo < 50, byT = go ? tw : [];
+            const bo = B.h.odds, go = bo >= 10 && bo < 50;
             const axMid = ax.h.odds >= (cfg.axMidLo ?? 2) && ax.h.odds < (cfg.axMidHi ?? 3), tierDown = t => axMid ? ({ 超勝負: "勝負", 勝負: "通常" }[t] || t) : t;
             const tier0 = bo < (cfg.choOdds ?? 15) && B.dokRank <= (cfg.choDok ?? 3) ? "超勝負" : bo < (cfg.shobuOdds ?? 20) ? "勝負" : "通常";
             // 通常レースの分け直し（ユーザーの判断。記録356R）：軸が1.9倍以下で穴が7番人気以下なら勝負に上げる（34Rで216%・前半314%・後半175%）。
             // 軸が3倍以上なら「弱い通常」（41Rで35%・前半58%・後半27%）。入れると勝負は92R 125%→126R 149%、超勝負＋勝負は158%→169%
             const tier1 = go ? tierDown(tier0) : null, tierUp = tier1 === "通常" && ax.h.odds < 2 && (B.popRank0 || 0) >= 7, tierWeak = tier1 === "通常" && !tierUp && ax.h.odds >= 3;
             const tierF = tierUp ? "勝負" : tierWeak ? "弱い通常" : tier1;
+            // 弱い通常は軸が崩れやすい（軸の3着内48%）ので、穴の複勝1点500円だけにする（ユーザーの判断。記録44Rで、今の買い方32%→穴の複勝129%・前半182%・後半114%）
+            const fw = [{ type: "複勝", note: "穴", bets: [{ ...place(B), amt: 500 }] }];
+            const byT = go ? (tierWeak ? fw : tw) : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
             return { verdict: go ? "勝負" : "見送り", reason: go ? `${cutTxt2}軸${ax.h.umaban}番・穴${B.h.umaban}番` : `${cutTxt2}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
-              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? rf : [...tw, ...rf], skipWhy: go ? null : `穴の単勝${bo}倍（10〜50倍の外）`,
+              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? (tierWeak ? [...tw, ...rf] : rf) : [...tw, ...rf], skipWhy: go ? null : `穴の単勝${bo}倍（10〜50倍の外）`,
               anchor: ax, axSwap: ax !== top1 ? (fav1 ? fav1.h.umaban : null) : null, cuts: cuts.filter(r => r !== ax), partners: [B], anaA: Ba, myomi, oana, wideMain: true, twoHorse: true, kuruList: K, rollPick: null,
               // 勝負レース／通常レース（目印だけ。買い目は同じ）：穴の単勝が10〜20倍なら勝負レース、20〜50倍なら通常レース（ユーザーの判断。記録257Rで、10〜20倍の121Rは153%・20〜50倍の136Rは66%。前半・後半とも同じ傾向）
               // 超勝負（目印だけ）：勝負レースのうち、穴の単勝が15倍未満で、穴の独自評価が全体の3位以内（ユーザーの判断。勝負レース135Rのうち50Rで197%・前半203%・後半192%、残りの勝負レースは120%）
@@ -3176,7 +3179,7 @@ function render() {
             `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
-          (a.toshu.tier ? `<div class="tv-sub">${a.toshu.tierUp ? "★勝負レース（通常から上げ）：軸が単勝1.9倍以下で、穴が7番人気以下（記録では回収216%）" : a.toshu.tier === "弱い通常" ? "通常レース（弱い）：軸が単勝3倍以上で、穴が20倍以上。軸も穴も来にくい（記録では回収35%）" : a.toshu.tierDown ? `本来は${a.toshu.tierDown}レースだが、軸の単勝が2〜3倍なので1段下げ（記録では2〜3倍の軸は回収61%）` : a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収150%前後）" : "通常レース：穴の単勝が20〜50倍（記録では回収88%）"}</div>` : "") +
+          (a.toshu.tier ? `<div class="tv-sub">${a.toshu.tierUp ? "★勝負レース（通常から上げ）：軸が単勝1.9倍以下で、穴が7番人気以下（記録では回収216%）" : a.toshu.tier === "弱い通常" ? "通常レース（弱い）：軸が単勝3倍以上で、軸が崩れやすいので穴の複勝だけ500円（記録では今までの買い方32%→穴の複勝129%）" : a.toshu.tierDown ? `本来は${a.toshu.tierDown}レースだが、軸の単勝が2〜3倍なので1段下げ（記録では2〜3倍の軸は回収61%）` : a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収150%前後）" : "通常レース：穴の単勝が20〜50倍（記録では回収88%）"}</div>` : "") +
           (a.toshu.skipWhy ? `<div class="tv-hits0">見送り：${esc(a.toshu.skipWhy)}</div>` : "") +
           ((a.toshu.refByType || []).length ? `<div class="tv-lb ref">参考（買わない）</div><div class="tv-types ref">${a.toshu.refByType.map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` : "");
       } else bet = "";
