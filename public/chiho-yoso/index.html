@@ -1483,6 +1483,7 @@ details.others[open] { display: grid; gap: 10px }
             // 弱い通常は軸が崩れやすい（軸の3着内48%）ので、穴の複勝1点500円だけにする（ユーザーの判断。記録44Rで、今の買い方32%→穴の複勝129%・前半182%・後半114%）
             const fw = [{ type: "複勝", note: "穴", bets: [{ ...place(B), amt: 500 }] }];
             // 勝負レースでも、穴が5番人気以内なら見送り（ユーザーの判断。記録45Rで17%・前半19%・後半15%、船橋・園田・大井どれも悪い。穴の3着内は5/45。外すと勝負は140R 143%→95R 203%）。超勝負と通常から上げた勝負は対象外
+            const lab = t => t === "超勝負" ? "勝負" : t;
             const popSkip = go && tierF === "勝負" && !tierUp && (B.popRank0 || 99) <= (cfg.shobuPopMax ?? 5), go2 = go && !popSkip;
             const byT = go2 ? (tierWeak ? fw : tw) : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
@@ -1494,7 +1495,8 @@ details.others[open] { display: grid; gap: 10px }
               // 勝負レース／通常レース（目印だけ。買い目は同じ）：穴の単勝が10〜20倍なら勝負レース、20〜50倍なら通常レース（ユーザーの判断。記録257Rで、10〜20倍の121Rは153%・20〜50倍の136Rは66%。前半・後半とも同じ傾向）
               // 超勝負（目印だけ）：勝負レースのうち、穴の単勝が15倍未満で、穴の独自評価が全体の3位以内（ユーザーの判断。勝負レース135Rのうち50Rで197%・前半203%・後半192%、残りの勝負レースは120%）
               // 軸の単勝が2〜3倍（抜けていない1番人気）なら区分を1段下げる（ユーザーの判断。記録302Rで2〜3倍の83Rは61%・前半78%・後半49%、穴の3着内が20%と低い。下げると超勝負176%→213%）
-              tier: go2 ? tierF : null, tierDown: go2 && tier1 !== tier0 ? tier0 : null, tierUp: go2 && tierUp, popSkip }; } }
+              // 超勝負の目印は外して勝負にまとめる（ユーザーの判断。作ってから実際の買いと足した記録で10戦0勝）。中の区分け（1段下げ・穴5番人気以内の見送り）は今まで通り
+              tier: go2 ? lab(tierF) : null, tierDown: go2 && lab(tier1) !== lab(tier0) ? lab(tier0) : null, tierUp: go2 && tierUp, popSkip }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
