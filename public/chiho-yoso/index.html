@@ -1482,17 +1482,19 @@ details.others[open] { display: grid; gap: 10px }
             const tierF = tierUp ? "勝負" : tierWeak ? "弱い通常" : tier1;
             // 弱い通常は軸が崩れやすい（軸の3着内48%）ので、穴の複勝1点500円だけにする（ユーザーの判断。記録44Rで、今の買い方32%→穴の複勝129%・前半182%・後半114%）
             const fw = [{ type: "複勝", note: "穴", bets: [{ ...place(B), amt: 500 }] }];
-            const byT = go ? (tierWeak ? fw : tw) : [];
+            // 勝負レースでも、穴が5番人気以内なら見送り（ユーザーの判断。記録45Rで17%・前半19%・後半15%、船橋・園田・大井どれも悪い。穴の3着内は5/45。外すと勝負は140R 143%→95R 203%）。超勝負と通常から上げた勝負は対象外
+            const popSkip = go && tierF === "勝負" && !tierUp && (B.popRank0 || 99) <= (cfg.shobuPopMax ?? 5), go2 = go && !popSkip;
+            const byT = go2 ? (tierWeak ? fw : tw) : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
-            return { verdict: go ? "勝負" : "見送り", reason: go ? `${cutTxt2}軸${ax.h.umaban}番・穴${B.h.umaban}番` : `${cutTxt2}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
-              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go ? (tierWeak ? [...tw, ...rf] : rf) : [...tw, ...rf], skipWhy: go ? null : `穴の単勝${bo}倍（10〜50倍の外）`,
+            return { verdict: go2 ? "勝負" : "見送り", reason: go2 ? `${cutTxt2}軸${ax.h.umaban}番・穴${B.h.umaban}番` : popSkip ? `${cutTxt2}穴（${B.h.umaban}番）が${B.popRank0}番人気で人気が割れた混戦なので見送り（記録では回収17%）` : `${cutTxt2}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
+              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go2 ? (tierWeak ? [...tw, ...rf] : rf) : [...tw, ...rf], skipWhy: go2 ? null : popSkip ? `穴が${B.popRank0}番人気（勝負レースで穴が5番人気以内）` : `穴の単勝${bo}倍（10〜50倍の外）`,
               anchor: ax, axSwap: ax !== top1 ? (fav1 ? fav1.h.umaban : null) : null, cuts: cuts.filter(r => r !== ax), partners: [B], anaA: Ba, myomi, oana, wideMain: true, twoHorse: true, kuruList: K, rollPick: null,
               // 勝負レース／通常レース（目印だけ。買い目は同じ）：穴の単勝が10〜20倍なら勝負レース、20〜50倍なら通常レース（ユーザーの判断。記録257Rで、10〜20倍の121Rは153%・20〜50倍の136Rは66%。前半・後半とも同じ傾向）
               // 超勝負（目印だけ）：勝負レースのうち、穴の単勝が15倍未満で、穴の独自評価が全体の3位以内（ユーザーの判断。勝負レース135Rのうち50Rで197%・前半203%・後半192%、残りの勝負レースは120%）
               // 軸の単勝が2〜3倍（抜けていない1番人気）なら区分を1段下げる（ユーザーの判断。記録302Rで2〜3倍の83Rは61%・前半78%・後半49%、穴の3着内が20%と低い。下げると超勝負176%→213%）
-              tier: tierF, tierDown: go && tier1 !== tier0 ? tier0 : null, tierUp }; } }
+              tier: go2 ? tierF : null, tierDown: go2 && tier1 !== tier0 ? tier0 : null, tierUp: go2 && tierUp, popSkip }; } }
         if (nn.length === 2) return { verdict: "勝負", reason: `${cutTxt}多角的評価1位の${top1.h.umaban}番を中心に、馬券ごとのおすすめ`, bets: byType.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType, anchor: top1, cuts, partners: nn, myomi, wideMain: true, kuruList: K, kuruPlan: { kind, bets }, rollPick: null };
         return { verdict: "勝負", reason: `${cutTxt}${kind}`, bets, anchor: A, cuts, partners: ana2, kuruList: K, rollPick: null };
       }
