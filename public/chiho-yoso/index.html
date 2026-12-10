@@ -1487,7 +1487,10 @@ details.others[open] { display: grid; gap: 10px }
             const popSkip = go && tierF === "勝負" && !tierUp && (B.popRank0 || 99) <= (cfg.shobuPopMax ?? 5), go2 = go && !popSkip;
             // 勝負レースはワイド100＋馬連200にする（ユーザーの判断。勝負149Rで、ワイド300＋馬連200の199%→230%、的中37回は同じ。前半170→199%・後半220→253%、船橋・園田・大井どれも上がる）
             const twS = [{ ...tw[0], bets: [{ ...tw[0].bets[0], amt: 100 }] }, { ...tw[1], bets: [{ ...tw[1].bets[0], amt: 200 }] }];
-            const byT = go2 ? (tierWeak ? fw : lab(tierF) === "勝負" ? twS : tw) : [];
+            // 単穴：軸の単勝が3倍以上で、穴の単勝が10〜30倍なら、穴の単勝100円を足す（ユーザーの判断。記録113Rで1着13回・238%、前半249%・後半231%。軸が3倍未満だと穴の単勝は41〜72%、穴30〜50倍は1着0）
+            const tanAna = go2 && ax.h.odds >= (cfg.tanAxMin ?? 3) && bo < (cfg.tanAnaMax ?? 30);
+            const tanT = tanAna ? [{ type: "単勝", note: "単穴", bets: [{ type: "単勝", combo: `${B.h.umaban}`, p: B.p, odds: bo, ev: (B.p || 0) * bo, amt: 100 }] }] : [];
+            const byT = go2 ? [...(tierWeak ? fw : lab(tierF) === "勝負" ? twS : tw), ...tanT] : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
