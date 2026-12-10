@@ -1485,7 +1485,9 @@ details.others[open] { display: grid; gap: 10px }
             // 勝負レースでも、穴が5番人気以内なら見送り（ユーザーの判断。記録45Rで17%・前半19%・後半15%、船橋・園田・大井どれも悪い。穴の3着内は5/45。外すと勝負は140R 143%→95R 203%）。超勝負と通常から上げた勝負は対象外
             const lab = t => t === "超勝負" ? "勝負" : t;
             const popSkip = go && tierF === "勝負" && !tierUp && (B.popRank0 || 99) <= (cfg.shobuPopMax ?? 5), go2 = go && !popSkip;
-            const byT = go2 ? (tierWeak ? fw : tw) : [];
+            // 勝負レースはワイド100＋馬連200にする（ユーザーの判断。勝負149Rで、ワイド300＋馬連200の199%→230%、的中37回は同じ。前半170→199%・後半220→253%、船橋・園田・大井どれも上がる）
+            const twS = [{ ...tw[0], bets: [{ ...tw[0].bets[0], amt: 100 }] }, { ...tw[1], bets: [{ ...tw[1].bets[0], amt: 200 }] }];
+            const byT = go2 ? (tierWeak ? fw : lab(tierF) === "勝負" ? twS : tw) : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
