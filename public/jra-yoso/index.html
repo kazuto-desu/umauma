@@ -203,7 +203,7 @@
     bar.className = "sbbar";
     bar.innerHTML = `<span>保存先：<b id="sbState">${esc(db._state())}</b></span>
       <button type="button" class="ghost" id="sbSync">スマホとPCで同期する</button>
-      <label class="ghostbtn">記録を取り込む<input type="file" id="sbImport" accept=".json,application/json" hidden></label>
+      <label class="ghostbtn">記録を取り込む<input type="file" id="sbImport" accept=".json,.gz,application/json,application/gzip" hidden></label>
       <button type="button" class="ghost" id="sbExport">記録を書き出す</button><span id="sbBarMsg"></span>`;
     const hdr = document.querySelector(".wrap > header"); // 見出しのすぐ下に置く（スマホでも押しやすい場所）
     if (hdr) hdr.after(bar); else document.body.appendChild(bar);
@@ -212,7 +212,10 @@
     bar.querySelector("#sbImport").onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       try {
-        const j = JSON.parse(await f.text()); let n = 0;
+        // 圧縮した記録（.gz）もそのまま取り込める（先頭2バイトで判定）
+        const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
+        const txt = head[0] === 0x1f && head[1] === 0x8b ? await new Response(f.stream().pipeThrough(new DecompressionStream("gzip"))).text() : await f.text();
+        const j = JSON.parse(txt); let n = 0;
         if (j.app && j.app !== APP.app) { msg(`この記録は${j.app === "jra-keiba-yoso" ? "中央" : "地方"}版のものなので取り込みません。`); e.target.value = ""; return; }
         const items = []; for (const col of Object.keys(j.collections || {})) for (const [id, data] of Object.entries(j.collections[col])) items.push([col, id, data]);
         if (!items.length) { msg("取り込む記録が見つかりませんでした。"); return; }
@@ -221,13 +224,23 @@
       } catch (err) { msg("取り込めませんでした：" + (err.message || err)); }
       e.target.value = "";
     };
-    bar.querySelector("#sbExport").onclick = () => {
+    bar.querySelector("#sbExport").onclick = async () => {
       const out = { app: APP.app, exportedAt: new Date().toISOString(), collections: {} };
       for (const [k, v] of db._all()) { const col = k.slice(0, k.indexOf("/")); (out.collections[col] ||= {})[k.slice(k.indexOf("/") + 1)] = v.data; }
+      const raw = new Blob([JSON.stringify(out)], { type: "application/json" }), day = new Date().toISOString().slice(0, 10);
+      // 記録が大きくなっても送れるように、gzipで圧縮して書き出す（圧縮できない古いブラウザは今までどおり.json）
+      let blob = raw, name = `${APP.file}-${day}.json`;
+      try {
+        if (typeof CompressionStream !== "undefined") {
+          msg("圧縮しています…");
+          blob = new Blob([await new Response(raw.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()], { type: "application/gzip" });
+          name += ".gz";
+        }
+      } catch { blob = raw; name = `${APP.file}-${day}.json`; }
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: "application/json" }));
-      a.download = `${APP.file}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-      msg("書き出しました。");
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      const mb = x => (x / 1048576).toFixed(1) + "MB";
+      msg(blob === raw ? `書き出しました（${mb(raw.size)}）。` : `圧縮して書き出しました（${mb(raw.size)} → ${mb(blob.size)}）。`);
     };
   }
 
