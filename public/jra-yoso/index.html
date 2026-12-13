@@ -1099,13 +1099,17 @@ details.others[open] { display: grid; gap: 10px }
     let lo = -15, hi = 15; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (z.reduce((t, v) => t + sig(v + m), 0) > 1) hi = m; else lo = m; }
     rows.forEach((r, i) => { r.qw = sig(z[i] + lo); r.valueW = r.qw / Math.max(0.005, r.pm); });
   }
+  // 計算の中身は前と同じ。0でない材料だけを配列に並べておいて速くした（記録600Rで約40秒かかっていたため）
   function fitMulti(data, iters = 1500, prior = null, lam = 0.002) {
-    const pw = f => (prior && prior.w && prior.w[f] != null ? prior.w[f] : 0);
-    const w = Object.fromEntries(MULTI_F.map(f => [f, prior ? pw(f) : f === "オッズ" ? 1 : 0])); let b = prior ? prior.b : 0; const lr = 0.08;
-    for (let it = 0; it < iters; it++) { const g = Object.fromEntries(MULTI_F.map(f => [f, 0])); let gb = 0;
-      for (const r of data) { const p = sig(b + MULTI_F.reduce((s, f) => s + w[f] * (r.X[f] || 0), 0)), e = p - r.y; gb += e; for (const f of MULTI_F) if (r.X[f]) g[f] += e * r.X[f]; }
-      b -= lr * gb / data.length; for (const f of MULTI_F) w[f] -= lr * (g[f] / data.length + (f === "オッズ" && !prior ? 0 : lam * (w[f] - pw(f)))); }
-    return { b, w, n: data.length };
+    const F = MULTI_F, m = F.length, oi = F.indexOf("オッズ");
+    const pw = F.map(f => (prior && prior.w && prior.w[f] != null ? prior.w[f] : 0));
+    const w = F.map((f, i) => (prior ? pw[i] : f === "オッズ" ? 1 : 0)); let b = prior ? prior.b : 0; const lr = 0.08;
+    const rows = data.map(r => { const I = [], V = []; for (let i = 0; i < m; i++) { const v = r.X[F[i]]; if (v) { I.push(i); V.push(v); } } return { I: Int32Array.from(I), V: Float64Array.from(V), y: r.y }; });
+    const g = new Float64Array(m), n = data.length;
+    for (let it = 0; it < iters; it++) { g.fill(0); let gb = 0;
+      for (const r of rows) { const I = r.I, V = r.V; let z = b; for (let k = 0; k < I.length; k++) z += w[I[k]] * V[k]; const e = sig(z) - r.y; gb += e; for (let k = 0; k < I.length; k++) g[I[k]] += e * V[k]; }
+      b -= lr * gb / n; for (let i = 0; i < m; i++) w[i] -= lr * (g[i] / n + (i === oi && !prior ? 0 : lam * (w[i] - pw[i]))); }
+    return { b, w: Object.fromEntries(F.map((f, i) => [f, w[i]])), n };
   }
 
   const count = (re, s) => (s.match(new RegExp(re.source, "g")) || []).length;
@@ -2189,18 +2193,30 @@ async function initDb() {
     docs = new Map(snap.docs.map(d => [d.id, d.data()]));
     repairComments();
     updDel(); renderRecords(); renderTrends(); renderBiasHint(); renderRaceBar();
-    setTimeout(() => { if (learnMulti()) { renderRecords(); if (current) render(); } }, 300); // 学び直しは少し重いので、画面を出してから
+    setTimeout(() => { if (learnMulti()) { renderRecords(); if (current) render(); } jkWarm(); }, 300); // 学び直しは少し重いので、画面を出してから
   }, e => setSave("記録を読み込めませんでした：" + (e && e.message || e), "err"));
 }
 // 11/18〜19に貼った厩舎の話は、馬名が別の行にある形で読み取れていなかった。貼ったページは残っているので、読み直して厩舎の話だけ補う（1回だけ）
 // 多角的評価：記録した結果から「どの材料がどれだけ効くか」を学び直す。古い日で学んで新しい日で試した成績も出す
-let multiInfo = null, multiSig = "", rePredCache = new Map();
+let multiInfo = null, multiSig = "", rePredCache = new Map(), learnedOnce = false;
 // 今のアプリで結果を伏せて予想し直したもの（学び直しの時に作っておく。無ければ空）
-const rpKey = d => `${d.date}|${d.venue}|${d.no}`, rePred = d => rePredCache.get(rpKey(d)) || null;
+// 結果を伏せた予想し直しは、必要になった時に1レースずつ作る（起動時にまとめて作ると重いため）
+const rpOk = d => d && d.hasResult && d.race && d.race.payouts && d.race.payouts["複勝"] && !/障害/.test(d.race.race.name || "");
+const rpKey = d => `${d.date}|${d.venue}|${d.no}`, rePred = d => { const k = rpKey(d); if (!rePredCache.has(k)) { let v = null; if (rpOk(d)) try { v = snapPred(blindAnalyze(d.race), true); } catch (e) {} rePredCache.set(k, v); } return rePredCache.get(k) || null; };
 function learnMulti() {
   const done = [...docs.values()].filter(d => d.hasResult && d.race && d.race.payouts && d.race.payouts["複勝"] && !/障害/.test(d.race.race.name || ""));
   const sig = done.length + ":" + done.reduce((t, d) => t + (d.date || "") + d.no, "").length;
   if (sig === multiSig) return false; multiSig = sig;
+  // 学び直しは重いので、前に学んだ結果を端末に残しておき、新しい結果が30R未満しか増えていなければそれを使う
+  const ck = "multiLearn:" + (APPC.kind || "chiho"), mv = "1:" + OiModel.MULTI_F.join(",");
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(ck) || "null"); } catch (e) {}
+  if (cached && cached.v === mv && cached.W && done.length >= cached.races && done.length - cached.races < 30) {
+    APPC.modelCfg = Object.assign({}, APPC.modelCfg, { multiW: cached.W, winW: cached.WW }); rePredCache = new Map();
+    multiInfo = { n: cached.n, races: cached.races, W: cached.W, test: cached.test, winTest: cached.winTest, cached: true };
+    return true;
+  }
+  // 開いている間に結果が増えただけなら、ここでは学び直さない（次にアプリを開いた時に学び直す）
+  if (learnedOnce) return false;
   const rows = [];
   for (const d of done) {
     try {
@@ -2213,7 +2229,7 @@ function learnMulti() {
         rows.push({ id: d.date + d.venue + d.no, date: d.date, XW: OiModel.winX(r), win: h.result.finish === 1 ? 1 : 0, pm: r.pm, X: r.multiX, y: h.result.finish <= 3 ? 1 : 0, p3m: r.p3m, app: r.p3, pay: ((d.race.payouts["複勝"] || []).find(z => z[0] === String(h.umaban)) || [0, 0])[1] }); }
     } catch (e) {}
   }
-  if (rows.length < 100) { multiInfo = { n: rows.length, few: true }; APPC.modelCfg = Object.assign({}, APPC.modelCfg, { multiW: null }); rePredCache = new Map(); for (const d of done) try { rePredCache.set(rpKey(d), snapPred(blindAnalyze(d.race), true)); } catch (e) {} return true; }
+  if (rows.length < 100) { multiInfo = { n: rows.length, few: true }; APPC.modelCfg = Object.assign({}, APPC.modelCfg, { multiW: null }); rePredCache = new Map(); return true; }
   const W0 = OiModel.MULTI_W0, LAM = 0.1, MV = OiModel.CFG.multiValue, MP = OiModel.CFG.multiMinP3; // 初期値に寄せながら学ぶ（記録が少ないうちに暴れないように）
   const sg = z => 1 / (1 + Math.exp(-z));
   const score = (W, rs) => { const z = rs.map(r => W.b + OiModel.MULTI_F.reduce((t, f) => t + W.w[f] * (r.X[f] || 0), 0)); let lo = -10, hi = 10; const k = Math.min(3, rs.length);
@@ -2240,8 +2256,9 @@ function learnMulti() {
       const llw = f => -tew.reduce((t, r) => { const q = Math.min(0.999, Math.max(0.001, f(r))); return t + (r.y ? Math.log(q) : Math.log(1 - q)); }, 0) / tew.length;
       winTest = { odds: llw(r => r.pm), win: llw(r => r.qw), n: Object.keys(by).length }; } }
   APPC.modelCfg = Object.assign({}, APPC.modelCfg, { multiW: W, winW: WW });
-  rePredCache = new Map(); for (const d of done) try { rePredCache.set(rpKey(d), snapPred(blindAnalyze(d.race), true)); } catch (e) {}
+  rePredCache = new Map(); learnedOnce = true;
   multiInfo = { n: rows.length, races: done.length, W, test, winTest };
+  try { localStorage.setItem(ck, JSON.stringify({ v: mv, sig, races: done.length, n: rows.length, W, WW, test, winTest })); } catch (e) {}
   return true;
 }
 // 上位3頭の「来る／危ない／崩れる」が当たったか（記録した時の予想で数える。発走前に予想したレースは別に出す）
@@ -2459,6 +2476,8 @@ async function delRecord() {
 function showTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   ["yoso", "res", "rec", "trend"].forEach(k => { $("#tab-" + k).hidden = k !== t; });
+  if (t === "rec" && recDirty) renderRecords();
+  if (t === "trend" && trendDirty) renderTrends();
 }
 const finOf = (race, u) => { const h = race.horses.find(x => x.umaban === u); return h && h.result ? h.result.finish : null; };
 // 成績・穴馬傾向の競馬場の絞り込み（""はすべて）
@@ -2581,12 +2600,29 @@ function paperTable(list) {
 // 騎手ごとの勝率・複勝率・捲り率：記録したレースの過去走ページ（と今のレース）から、その騎手が乗った過去の走を集める。
 // 捲り率＝1コーナーで4番手より後ろだった走のうち、捲った走の割合（地方の通過順がある走だけ）
 let jkCache = null, jkCacheKey = "";
+const jkDocRuns = new Map();
+// 起動後、手が空いている間に記録の過去走を少しずつ読んでおく（最初にレースを開いた時に待たないように）
+let jkWarming = false;
+function jkWarm() {
+  if (jkWarming) return; jkWarming = true; const ids = [...docs.keys()]; let i = 0;
+  const step = () => { const t0 = performance.now();
+    while (i < ids.length && performance.now() - t0 < 30) { const id = ids[i++], d = docs.get(id); if (!d) continue; const c = jkDocRuns.get(id); if (c && c.ref === d.pages) continue;
+      const list = []; const pg = (d.pages || []).filter(p => !p.kinds.includes("レース結果")).map(p => p.text);
+      if (pg.length) try { OiParser.parse(pg.join("\n地方競馬Topへ\n")).horses.forEach(h => (h.last3 || []).forEach(r => list.push([h.name, r]))); } catch (e) {}
+      jkDocRuns.set(id, { ref: d.pages, list }); }
+    if (i < ids.length) setTimeout(step, 20); else jkWarming = false; };
+  setTimeout(step, 500);
+}
 function jockeyStats() {
   const key = docs.size + ":" + (current ? current.horses.length + (current.race.no || "") : "");
   if (jkCache && jkCacheKey === key) return jkCache;
   const runs = new Map(), add = (name, r) => { if (!r || !r.rider || r.venue === "調教試験" || !r.finish) return; const k = `${name}|${r.venue}|${r.dist}|${r.finish}|${(r.passing || []).join("-")}|${r.pop}`; if (!runs.has(k)) runs.set(k, r); };
-  for (const d of docs.values()) { const pg = (d.pages || []).filter(p => !p.kinds.includes("レース結果")).map(p => p.text); if (!pg.length) continue;
-    try { OiParser.parse(pg.join("\n地方競馬Topへ\n")).horses.forEach(h => (h.last3 || []).forEach(r => add(h.name, r))); } catch (e) {} }
+  // 記録ごとの過去走の読み取りは覚えておく（レースを開くたびに全部読み直すと約1秒かかっていた）
+  for (const [id, d] of docs) { const c = jkDocRuns.get(id); let list = c && c.ref === d.pages ? c.list : null;
+    if (!list) { list = []; const pg = (d.pages || []).filter(p => !p.kinds.includes("レース結果")).map(p => p.text);
+      if (pg.length) try { OiParser.parse(pg.join("\n地方競馬Topへ\n")).horses.forEach(h => (h.last3 || []).forEach(r => list.push([h.name, r]))); } catch (e) {}
+      jkDocRuns.set(id, { ref: d.pages, list }); }
+    list.forEach(([n, r]) => add(n, r)); }
   if (current) current.horses.forEach(h => (h.last3 || []).forEach(r => add(h.name, r)));
   // 結果のページの通過順も使う（中央は過去走に通過順が無いので、こちらが頼り）。騎手名の▲△☆◇★は外す
   const jn = j => String(j || "").replace(/^[▲△☆◇★]\s*/, "").trim();
@@ -2641,8 +2677,11 @@ function theoryTable(list) {
   return `<h3 style="font-size:1rem;margin:14px 0 4px">観察中の材料</h3><div class="tablewrap"><table class="tr"><thead><tr><th>材料</th><th class="num">頭数</th><th class="num">3着内</th><th class="num">見込み</th><th class="num">実/見込み</th><th class="num">複勝回収率</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="hint ex">「見込み」は単勝オッズから計算した3着内の確率。「実/見込み」が1より大きければ、オッズの見込みより来ている材料です。100頭くらいまでは偶然でも大きく動きます。最終追い切りが一杯（地方）・下のクラスの古馬（中央）・展開予想は点数に入れたばかり、それ以外はまだ点数に入れていません。</p>`;
 }
+// 成績・穴馬傾向の画面は重いので、そのタブを開いている時だけ作る（開いた時に作り直す）
+let recDirty = true, trendDirty = true;
 function renderRecords() {
   renderVenueSel();
+  if ($("#tab-rec").hidden) { recDirty = true; return; } recDirty = false;
   const list = sortedDocs();
   if (!db) { $("#recStats").innerHTML = ""; $("#recNote").textContent = "記録を使うには、claude.ai でこのページを開いてください。"; $("#recBody").innerHTML = ""; $("#dayTable").innerHTML = ""; return; }
   const settled = list.filter(d => d.settle && d.pred);
@@ -2707,6 +2746,7 @@ function renderRecords() {
 
 // ===== 穴馬傾向：記録したレースから、人気薄の特徴ごとの3着内率と回収率を出す =====
 function renderTrends() {
+  if ($("#tab-trend").hidden) { trendDirty = true; return; } trendDirty = false;
   const rows = [];
   for (const d of docs.values()) {
     if (!d.hasResult || !inVenue(d)) continue;
