@@ -1476,7 +1476,7 @@ details.others[open] { display: grid; gap: 10px }
         // 材料からは不安な人気馬とみて、2・3番人気のうち多角的評価が高い方を軸にする（ユーザーの判断。船橋96R 55%→74%・園田74R 124%→171%・大井112R 117%→103%、3場合計98%→111%）
         const fav1 = rows.find(r => r.popRank0 === 1), axAlt = rows.filter(r => r !== fav1 && (r.popRank0 || 99) <= 3 && r.q3 != null).sort((x, y) => y.q3 - x.q3)[0];
         const ax = cfg.twoHorse && fav1 && fav1.dokRank > (cfg.favDokMax ?? 3) && axAlt ? axAlt : top1;
-        if (cfg.twoHorse) { const B = rows.filter(r => r !== ax && (r.popRank0 || 99) >= 5 && r.qd != null).sort((x, y) => anaKey(y) - anaKey(x))[0];
+        if (cfg.twoHorse) { const anaL = rows.filter(r => r !== ax && (r.popRank0 || 99) >= 5 && r.qd != null).sort((x, y) => anaKey(y) - anaKey(x)), B = anaL[0], anaNo2 = anaL.filter(r => r !== B && !r.h.scratched)[0] || null;
           // 穴を役割で分ける（ユーザーの判断）：穴B＝独自評価1位（3着内に強い）でワイド・馬連、穴A＝1着の評価が一番上（勝ち切る）で単勝・馬単。
           // 記録176R（学んでいない日の予想）で4点合計95%（全部穴Bの時は90%）。穴Aと穴Bが同じ馬のこともある
           const Ba = rows.filter(r => r !== ax && (r.popRank0 || 99) >= 5 && r.qw != null).sort((x, y) => y.qw - x.qw)[0] || B;
@@ -1522,7 +1522,9 @@ details.others[open] { display: grid; gap: 10px }
             const tanAna = go2 && ax.h.odds >= (cfg.tanAxMin ?? 3) && bo < (cfg.tanAnaMax ?? 30);
             const tanT = tanAna ? [{ type: "単勝", note: "単穴", bets: [{ type: "単勝", combo: `${B.h.umaban}`, p: B.p, odds: bo, ev: (B.p || 0) * bo, amt: 100 }] }] : [];
             // 通常レースも勝負と同じワイド100＋馬連200にする（ユーザーの判断。通常207Rで100円あたりワイド85%・馬連108%、ワイド300＋馬連200の94%→100%、前半73→79%・後半106→112%）
-            const byT = go2 ? [...(tierWeak ? fw : twS), ...tanT] : [];
+            // 勝負レースは3連複「軸－穴－穴2（穴の選び方で2番目）」100円を足す（ユーザーの判断・12/14。勝負123Rで10回当たり・514%、うち万馬券3本。買い目全体304%→352%）
+            const trT = go2 && !distUp && lab(tierF) === "勝負" && anaNo2 ? [{ type: "3連複", note: "軸－穴－穴2", bets: [{ type: "3連複", combo: [ax, B, anaNo2].map(r => r.h.umaban).sort((a, b) => a - b).join("-"), amt: 100 }] }] : [];
+            const byT = go2 ? [...(tierWeak ? fw : twS), ...tanT, ...trT] : [];
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
