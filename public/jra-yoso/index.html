@@ -1511,7 +1511,8 @@ details.others[open] { display: grid; gap: 10px }
             const distUp = go1 && lab(tierF) === "勝負" && !!(bLast && bLast.dist && rDist && rDist > bLast.dist);
             // 通常レースで、軸の前走が4着以下なら見送り（ユーザーの判断。記録65Rで11%・前半15%・後半10%、船橋・園田・大井どれも23%以下。軸は3着内74%でも穴の3着内が12%と低い。外すと通常は85%→108%）。勝負・弱い通常は対象外
             const aL = (ax.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験"), aLast = aL[aL.length - 1];
-            const axSkip = go1 && (distUp ? "通常" : lab(tierF)) === "通常" && !!(aLast && +aLast.finish >= (cfg.axLastMax ?? 4));
+            const axSkip = go1 && (distUp ? "通常" : lab(tierF)) === "通常" && (!!(aLast && +aLast.finish >= (cfg.axLastMax ?? 3)) || (!aLast && cfg.axNoLast !== false));
+            // 12/14（ユーザーの判断）：前走3着も見送り・軸に過去走が無い（転入初戦など）も見送り。11/14までで見つけて11/15以降で確かめた：探す側179→194%・確かめ側243→258%
             // 穴の候補（軸以外で5番人気以下・単勝10〜50倍）が6頭以上いる混戦なら、勝負・通常は見送り（ユーザーの判断。記録47Rで26%・前半49%・後半17%、どの競馬場も52%以下、穴の3着内17%。外すと全体138%→153%）。弱い通常（穴の複勝）は対象外
             const nCand = rows.filter(r => r !== ax && !r.h.scratched && (r.popRank0 || 99) >= 5 && r.h.odds >= 10 && r.h.odds < 50).length;
             const candSkip = go1 && !axSkip && (distUp || lab(tierF) === "勝負" || lab(tierF) === "通常") && nCand >= (cfg.candMax ?? 6);
@@ -1529,8 +1530,8 @@ details.others[open] { display: grid; gap: 10px }
             // 軸にした馬は消しと書かない（11/2船橋3R・10Rで軸と消しが同じ馬になっていた）
             const cutTxt2 = cuts.filter(r => r !== ax).length ? `消し：${cuts.filter(r => r !== ax).map(r => r.h.umaban + "番").join("・")}。` : "";
             if (ax.toshu === "消し") ax.toshu = "押さえ";
-            return { verdict: go2 ? "勝負" : "見送り", reason: go2 ? `${cutTxt2}軸${ax.h.umaban}番・穴${B.h.umaban}番` : popSkip ? `${cutTxt2}穴（${B.h.umaban}番）が${B.popRank0}番人気で人気が割れた混戦なので見送り（記録では回収17%）` : axSkip ? `${cutTxt2}通常レースで、軸（${ax.h.umaban}番）の前走が${aLast.finish}着なので見送り（記録では回収11%）` : candSkip ? `${cutTxt2}穴の候補（5番人気以下・単勝10〜50倍）が${nCand}頭いる混戦なので見送り（記録では回収26%）` : downSkip ? `${cutTxt2}${distUp ? `穴が前走より距離延長（${bLast.dist}m→${rDist}m）` : `軸の単勝${ax.h.odds}倍で抜けていない`}ので勝負から下げたレースは見送り（記録では回収51%）` : `${cutTxt2}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
-              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go2 ? (tierWeak ? [...tw, ...rf] : rf) : [...tw, ...rf], skipWhy: go2 ? null : popSkip ? `穴が${B.popRank0}番人気（勝負レースで穴が5番人気以内）` : axSkip ? `軸の前走が${aLast.finish}着（通常レースで軸の前走4着以下）` : candSkip ? `穴の候補が${nCand}頭（6頭以上の混戦）` : downSkip ? `勝負から下げたレース（${distUp ? "穴の距離延長" : "軸が2〜3倍"}）` : `穴の単勝${bo}倍（10〜50倍の外）`,
+            return { verdict: go2 ? "勝負" : "見送り", reason: go2 ? `${cutTxt2}軸${ax.h.umaban}番・穴${B.h.umaban}番` : popSkip ? `${cutTxt2}穴（${B.h.umaban}番）が${B.popRank0}番人気で人気が割れた混戦なので見送り（記録では回収17%）` : axSkip ? (aLast ? `${cutTxt2}通常レースで、軸（${ax.h.umaban}番）の前走が${aLast.finish}着なので見送り` : `${cutTxt2}通常レースで、軸（${ax.h.umaban}番）に過去走が無い（転入初戦など）ので見送り`) : candSkip ? `${cutTxt2}穴の候補（5番人気以下・単勝10〜50倍）が${nCand}頭いる混戦なので見送り（記録では回収26%）` : downSkip ? `${cutTxt2}${distUp ? `穴が前走より距離延長（${bLast.dist}m→${rDist}m）` : `軸の単勝${ax.h.odds}倍で抜けていない`}ので勝負から下げたレースは見送り（記録では回収51%）` : `${cutTxt2}穴（${B.h.umaban}番）の単勝${bo}倍が10〜50倍の外なので見送り`,
+              bets: byT.flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` }))), byType: byT, refByType: go2 ? (tierWeak ? [...tw, ...rf] : rf) : [...tw, ...rf], skipWhy: go2 ? null : popSkip ? `穴が${B.popRank0}番人気（勝負レースで穴が5番人気以内）` : axSkip ? (aLast ? `軸の前走が${aLast.finish}着（通常レースで軸の前走3着以下）` : "軸に過去走が無い（通常レース）") : candSkip ? `穴の候補が${nCand}頭（6頭以上の混戦）` : downSkip ? `勝負から下げたレース（${distUp ? "穴の距離延長" : "軸が2〜3倍"}）` : `穴の単勝${bo}倍（10〜50倍の外）`,
               anchor: ax, axSwap: ax !== top1 ? (fav1 ? fav1.h.umaban : null) : null, cuts: cuts.filter(r => r !== ax), partners: [B], anaA: Ba, myomi, oana, wideMain: true, twoHorse: true, kuruList: K, rollPick: null,
               // 勝負レース／通常レース（目印だけ。買い目は同じ）：穴の単勝が10〜20倍なら勝負レース、20〜50倍なら通常レース（ユーザーの判断。記録257Rで、10〜20倍の121Rは153%・20〜50倍の136Rは66%。前半・後半とも同じ傾向）
               // 超勝負（目印だけ）：勝負レースのうち、穴の単勝が15倍未満で、穴の独自評価が全体の3位以内（ユーザーの判断。勝負レース135Rのうち50Rで197%・前半203%・後半192%、残りの勝負レースは120%）
