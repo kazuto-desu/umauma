@@ -1636,7 +1636,9 @@ details.others[open] { display: grid; gap: 10px }
     if (toshu.myomi && (!toshu.myomi.mark || toshu.myomi.mark === "注")) toshu.myomi.mark = "☆"; // 妙味馬
     toshu.cuts.forEach(r => { if (!r.mark) r.mark = "✕"; });
     byP.filter(r => !r.mark).slice(0, 3).forEach((r, i) => r.mark = ["○", "▲", "△"][i]);
-    return { rows, byP, ana, fav, verdict, reason, bets, cfg, longshots, popular, lowPicks, placePick, course, frontBias, tri, toshu, chuana };
+    // 硬め確率（ユーザーの希望・12/15）：馬連が1〜3番人気の2頭で決まる見込み。単勝オッズから各馬の勝つ確率を出し、1・2着の組み合わせを足し合わせる（オッズだけの計算）
+    const katame = (() => { const so = rows.filter(r => !r.h.scratched && r.h.odds > 0).sort((x, y) => x.h.odds - y.h.odds); if (so.length < 5) return null; const q = so.map(r => 1 / r.h.odds), s = q.reduce((t, x) => t + x, 0), p = q.map(x => x / s); let v = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) v += p[i] * p[j] / (1 - p[i]); return v; })();
+    return { rows, byP, ana, fav, verdict, reason, bets, cfg, longshots, popular, lowPicks, placePick, course, frontBias, tri, toshu, chuana, katame };
   }
 
   // 払戻と照合（検証用）。payouts: {単勝:[["6",280]], 馬単:[["6-7",2150]], ...}
@@ -3281,7 +3283,7 @@ function render() {
       if (pays2 && a.bets && a.bets.length) { const hits = a.bets.map(b => [b, OiModel.settle([b], pays2).ret]).filter(([, v]) => v > 0), sum = hits.reduce((s, [, v]) => s + v, 0);
         res = hits.length ? `<div class="tv-hits"><b>的中</b><br>${hits.map(([b, v]) => `<span class="nw">${b.type} ${esc(b.combo)} <b>${v.toLocaleString()}円</b></span>`).join("　")}<div class="tv-sub">払戻 計${sum.toLocaleString()}円（買い目${OiModel.settle(a.bets, {}).cost.toLocaleString()}円分）</div></div>` : `<div class="tv-why">的中なし（${OiModel.settle(a.bets, {}).cost.toLocaleString()}円分）</div>`; } }
     $("#topv").innerHTML = `<div class="tv-top"><span class="tv-race">${esc(r.venue || "")} ${r.no ?? "?"}R</span><span class="tv-v">${pre}${ICHI ? (v === "見送り" ? "見送り" : a.toshu && a.toshu.tier === "超勝負" ? "★★超勝負" : a.toshu && a.toshu.tier === "勝負" ? "★勝負レース" : a.toshu && a.toshu.tier === "通常" ? "通常レース" : a.toshu && a.toshu.tier === "弱い通常" ? "通常レース（弱い）" : "軸と穴") : esc(v)}</span><span class="tv-amt">${ICHI ? (a.toshu && a.toshu.twoHorse && a.bets.length ? OiModel.settle(a.bets, {}).cost + "円" : "") : total + "円"}</span></div>
-      <div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
+      ${a.katame != null ? `<div class="tv-sub">硬め確率 <b>${Math.round(a.katame * 100)}%</b>（馬連が1〜3番人気の2頭で決まる見込み・オッズから計算）</div>` : ""}<div class="tv-bet">${bet}</div><div class="tv-why">${esc(topWhy)}</div>${res}${!isSample && !hasResult(current) && !(OiModel.CFG.allShobu && (APPC.modelCfg || {}).allShobu !== false) ? `<button type="button" id="forceBtn" class="forcebtn${current.race.forceShobu ? " on" : ""}">${current.race.forceShobu ? "勝負ボタンを外す" : "勝負ボタン（このレースを勝負にする）"}</button>` : ""}<div class="tv-more">くわしく見る ↓</div>`;
   }
   const tr = a.tri ? [...a.tri.trifecta, ...a.tri.trio] : [];
   const rough = a.tri ? Math.min(99, Math.round(a.tri.roughness * 100)) : 0;
