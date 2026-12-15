@@ -2411,6 +2411,11 @@ function makeDoc(id, src, pg, date) {
   const pays = race.payouts && Object.keys(race.payouts).length ? race.payouts : null;
   const settle = res && pred ? { ...OiModel.settle(pred.bets, pays || {}), noPayout: !pays } : null;
   const body = { date, venue: race.race.venue || APPC.defVenue, no: +race.race.no, name: race.race.name || "", race, pages: pg.map(p => ({ no: p.no, kinds: p.kinds, text: p.text })), pred, settle, hasResult: res };
+  // 発走前に保存したオッズを残す（ユーザーの希望・12/15）：結果が入る前の保存のたびに、前回と変わっていれば単勝・複勝(下限)を追記（最大12回分）。結果が入った後も消さずに引き継ぐ
+  { const log = (old && old.oddsLog) || [];
+    if (!res && !waiting) { const o = {}, p = {}; race.horses.forEach(h => { if (!h.scratched && h.odds > 0) { o[h.umaban] = h.odds; if (h.placeOdds && h.placeOdds[0]) p[h.umaban] = h.placeOdds[0]; } });
+      const last = log[log.length - 1]; if (!last || JSON.stringify(last.o) !== JSON.stringify(o) || JSON.stringify(last.p) !== JSON.stringify(p)) log.push({ at: new Date().toISOString(), o, p }); }
+    if (log.length) body.oddsLog = log.slice(-12); }
   if (JSON.stringify(body).length > 240000) body.pages = []; // 1件の上限を超えないように、貼り付けた原文は諦める
   return body;
 }
