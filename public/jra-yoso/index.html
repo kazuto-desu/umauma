@@ -2469,6 +2469,10 @@ function renderRaceBar() {
       if (tb && !tb.length) return `<button type="button" class="rb${id === cid ? " on" : ""} done" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>見送り</small></button>`;
       if (tb) { const ret = OiModel.settle(tb, P).ret;
         return `<button type="button" class="rb${id === cid ? " on" : ""}${ret ? " hit" : " done"}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${{ 超勝負: "勝負・", 勝負: "勝負・", 通常: "通常・", 弱い通常: "通常・" }[twoTierOf(id, d)] || ""}${ret ? `的中${ret.toLocaleString()}円` : "不的中"}</small></button>`; } }
+    // 結果待ちのレースも、オッズが入っていれば勝負・通常・見送りの判定をいつも出す（ユーザーの希望・12/15）
+    if (ICHIOSHI && !d.hasResult && d.race && (d.race.horses || []).some(h => h.odds > 0)) { const tb = twoBetsOf(id, d);
+      if (tb) { const tt = twoTierOf(id, d), lb = !tb.length ? "見送り" : /勝負/.test(tt || "") ? "勝負" : "通常";
+        return `<button type="button" class="rb${id === cid ? " on" : ""}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${lb}</small></button>`; } }
     // イチオシの表示の時は、◎（イチオシ）の着順を出す（3着以内＝緑）
     const axU = ICHIOSHI && p.dok && p.dok.length ? p.dok[0].umaban : ICHIOSHI && p.axis ? p.axis.umaban : null, axH = axU != null && d.race ? d.race.horses.find(h => h.umaban === axU) : null, axF = axH && axH.result && axH.result.finish;
     const hit = axU != null ? !!(d.hasResult && axF && axF <= 3) : d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
