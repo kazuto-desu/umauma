@@ -734,7 +734,8 @@ details.others[open] { display: grid; gap: 10px }
     anaX: { 前走凡走で厩舎も弱気: 0.5, ハイペースで先行上位: -0.5 },
     // 12/14 川崎の経験加点は外した（ユーザーの判断。ルールを決めた後に追加した川崎108Rで、ありが71%・なしが74%。その前の追加分でもなしの方が上で、2回続けてマイナス）
     // 12/14 川崎：前走で2秒以上負けた馬は穴に選びにくくする（x.lastBig。ユーザーの判断。7〜9月で見つけて10〜12月で確かめた：買うレースの回収 探す側103→109%・確かめ側184→219%。1頭ずつでも独自評価の見込みの0.7倍前後しか来ない）
-    anaVenue: { 船橋: { exp: 0.5 }, 川崎: { x: { lastBig: -0.5 } } }, // 川崎も同じく川崎経験の馬を少し上げる（ユーザーの判断。川崎9日で今の方法85%→113%、前半194→235%・後半35→56%）。競馬場ごとの穴の選び方の上乗せ。船橋は船橋を走ったことのある馬を少し上げる（ユーザーの判断。船橋96Rで7番人気以下の3着内は、経験馬33/403頭・比1.34、船橋初4/115頭・比0.64）
+    // 12/15 川崎：競馬ブックの展開予想で「逃げ」の馬を穴に選びやすくする（x.nige。ユーザーの判断。6〜9月で見つけて10〜12月で確かめた：買うレースの回収 探す側124→151%・確かめ側219→227%、的中16→18・9→10）
+    anaVenue: { 船橋: { exp: 0.5 }, 川崎: { x: { lastBig: -0.5, nige: 0.5 } } }, // 川崎も同じく川崎経験の馬を少し上げる（ユーザーの判断。川崎9日で今の方法85%→113%、前半194→235%・後半35→56%）。競馬場ごとの穴の選び方の上乗せ。船橋は船橋を走ったことのある馬を少し上げる（ユーザーの判断。船橋96Rで7番人気以下の3着内は、経験馬33/403頭・比1.34、船橋初4/115頭・比0.64）
     oanaMinPt: 3,       // 大穴候補（50倍以上）を出す点数の下限（5点満点）
     cutRanks: [2],      // 「消し」にするのは何番人気だけか（1番人気・3番人気は消しにしない）
     popN: 3,            // 取捨（消し・信頼・押さえ）を決める人気馬の頭数
@@ -1473,7 +1474,7 @@ details.others[open] { display: grid; gap: 10px }
         // その競馬場を過去3走で走ったことがあるか（船橋は、人気薄の3着内がほぼ経験馬だった）
         const venueExp = r => (r.h.last3 || []).some(q => q && q.venue === ((race.race && race.race.venue) || ""));
         const prevOk = r => { const L = (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験"), l = L[L.length - 1]; return l && l.finish >= 3 && l.finish <= 5 ? 1 : 0; };
-        const anaKey = r => logit(Math.min(0.99, Math.max(0.01, r.qd))) + anaSashi * (posOf(r) - 0.4) + (vAna.prev || 0) * prevOk(r) + (vAna.pop || 0) * ((r.popRank0 || 0) >= 7 && (r.popRank0 || 0) <= 9 ? 1 : 0) + (vAna.exp || 0) * (venueExp(r) ? 1 : 0) + Object.entries(cfg.anaX || {}).reduce((t, [k, w]) => t + w * (r.multiX && r.multiX[k] > 0 ? 1 : 0), 0) + Object.entries(vAna.x || {}).reduce((t, [k, w]) => { const L = (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験"), l = L[L.length - 1]; const v = k === "lastBig" ? !!(l && l.margin != null && +l.margin >= 2) : !!(r.multiX && r.multiX[k] > 0); return t + w * (v ? 1 : 0); }, 0);
+        const anaKey = r => logit(Math.min(0.99, Math.max(0.01, r.qd))) + anaSashi * (posOf(r) - 0.4) + (vAna.prev || 0) * prevOk(r) + (vAna.pop || 0) * ((r.popRank0 || 0) >= 7 && (r.popRank0 || 0) <= 9 ? 1 : 0) + (vAna.exp || 0) * (venueExp(r) ? 1 : 0) + Object.entries(cfg.anaX || {}).reduce((t, [k, w]) => t + w * (r.multiX && r.multiX[k] > 0 ? 1 : 0), 0) + Object.entries(vAna.x || {}).reduce((t, [k, w]) => { const L = (r.h.last3 || []).filter(q => q && q.finish && q.venue !== "調教試験"), l = L[L.length - 1]; const v = k === "lastBig" ? !!(l && l.margin != null && +l.margin >= 2) : k === "nige" ? ((race.race && race.race.tenkai && race.race.tenkai.group) || {})[r.h.umaban] === "逃げ" : !!(r.multiX && r.multiX[k] > 0); return t + w * (v ? 1 : 0); }, 0);
         // 軸：ふつうは多角的評価1位。ただし1番人気の独自評価（オッズを使わない、調教・厩舎の話・過去走などの評価）が4位以下なら、
         // 材料からは不安な人気馬とみて、2・3番人気のうち多角的評価が高い方を軸にする（ユーザーの判断。船橋96R 55%→74%・園田74R 124%→171%・大井112R 117%→103%、3場合計98%→111%）
         const fav1 = rows.find(r => r.popRank0 === 1), axAlt = rows.filter(r => r !== fav1 && (r.popRank0 || 99) <= 3 && r.q3 != null).sort((x, y) => y.q3 - x.q3)[0];
