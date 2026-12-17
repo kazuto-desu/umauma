@@ -1973,7 +1973,14 @@ details.others[open] { display: grid; gap: 10px }
     const readPt = () => { if (iPt < 0) return; const end = [iTrn, iCmt, iRes].filter(i => i > iPt).sort((a, b) => a - b)[0] || t.length;
       for (let i = iPt; i < end; i++) { const m = t[i].match(/^(\d+)\t([^\t]+)$/); if (!m) continue; const h = horses.find(x => x.name === m[2].trim()); const nx = (t[i + 1] || "").trim();
         if (h && nx && !/^\d+$/.test(nx) && !/\t/.test(nx) && !/^[◎○△▲☆]|【|――/.test(nx)) h.point = nx; } };
-    readPt();
+    // 「当該成績」（12/17 ユーザーの判断・記録に残すだけで予想にはまだ使わない）：「1\tキーセンレオパルド」の次に「ﾄｰﾀﾙ\t1-0-0-1」「騎手」「場所」「距離」「ﾀｲﾑ\t川崎 重1406 (6)」
+    const readToga = () => { for (let i = 1; i < t.length; i++) { if (!/^(?:ﾄｰﾀﾙ|トータル)\t\d+-\d+-\d+-\d+/.test(t[i])) continue;
+        const m = t[i - 1].match(/^(\d+)\t([^\t]+)$/); if (!m) continue; const h = horses.find(x => x.name === m[2].trim()) || horses.find(x => x.umaban === +m[1]); if (!h) continue;
+        const g = {}; for (let k = i; k < Math.min(i + 6, t.length); k++) { const z = t[k].match(/^(ﾄｰﾀﾙ|トータル|騎手|場所|距離|ﾀｲﾑ|タイム)\t(.*)$/); if (!z) continue; const key = { ﾄｰﾀﾙ: "total", トータル: "total", 騎手: "jockey", 場所: "place", 距離: "dist", ﾀｲﾑ: "best", タイム: "best" }[z[1]];
+          if (key === "best") { const b = z[2].match(/^(\S+)\s+(\S)(\d)(\d{2})(\d)\s*\((\d+)\)/); g.best = b ? { venue: b[1], baba: b[2], time: +b[3] * 60 + +b[4] + +b[5] / 10, finish: +b[6] } : null; }
+          else { const r = z[2].match(/(\d+)-(\d+)-(\d+)-(\d+)/); if (r) g[key] = r.slice(1, 5).map(Number); } }
+        h.toga = g; } };
+    readPt(); readToga();
     if (iRes > 0) {
       for (let i = iRes; i < t.length; i++) {
         const h = horses.find(x => x.name === t[i] && !x.result);
@@ -2040,7 +2047,7 @@ details.others[open] { display: grid; gap: 10px }
           last3: [], debut: false, visitor: false, transfer_first: false, training: "", stable_comment: { mark: "", text: "" }, noPast: true });
       }
       // 出走表から馬の一覧を作った時は、同じく貼った調教・厩舎の話をここで馬につなぎ直す（過去走が無い中央のまとめて貼りなど）
-      if (horses.length) { if (iTrn > 0) readTraining(t, iTrn, iCmt > iTrn ? iCmt : t.length, horses); readCmt(); readPt(); }
+      if (horses.length) { if (iTrn > 0) readTraining(t, iTrn, iCmt > iTrn ? iCmt : t.length, horses); readCmt(); readPt(); readToga(); }
     }
     // 直前の出馬表（馬体重・最終オッズ・本紙印のページ）：馬名のすぐ後ろに「509(+3)」「30.2」「10人気」が並ぶ
     // 中央の前日などは単勝が「(予測)」＝競馬ブックの予想オッズ。本当のオッズではないので predOdds に入れる（仮予想に使う）
@@ -3348,7 +3355,7 @@ function render() {
       <td><input class="bw" type="number" step="1" id="bw-${h.umaban}" data-u="${h.umaban}" value="${h.bw_diff_input ?? ""}" placeholder="±kg" aria-label="${esc(h.name)}の馬体重増減"></td>
       ${hasRes ? `<td class="fin${fin === 1 ? " w" : ""}">${fin}</td>` : ""}
     </tr>`);
-    if (open.has(h.umaban)) rows.push(`<tr class="det"><td colspan="${hasRes ? 12 : 11}">${x.multiParts ? `${x.h2h && x.h2h.length ? `<div class="reasons"><b>対戦成績</b>（同じレースを走った馬）：${x.h2h.map(v => `<span class="${v.won ? "pos" : "neg"}">${v.won ? "先着" : "負け"}</span> ${v.umaban} ${esc(v.name)}（今回${v.pop}番人気）${esc(v.venue)} ${esc(v.date)} ${v.dist}m ${v.me}着 vs ${v.him}着`).join("<br>")}</div>` : ""}${h.point ? `<div class="reasons"><b>ポイント（記者）</b>：${x.pointTone ? `<b>${esc(x.pointTone)}</b>　` : ""}${esc(h.point)}</div>` : ""}${x.wakuNote ? `<div class="reasons"><b>枠</b>：${esc(x.wakuNote)}（注目馬を選ぶ時に使用）</div>` : ""}${x.wkCmp ? `<div class="reasons"><b>前回の追い切りと比べて</b>：${esc(x.wkCmp.text)}${x.wkCmp.prevGood === true ? "・前走は好走" : x.wkCmp.prevGood === false ? "・前走は凡走" : ""}</div>` : ""}${x.qw != null ? `<div class="reasons"><b>1着の見込み（学び中）</b>：${pct(x.qw)}（オッズからは${pct(x.pm)}）</div>` : ""}<div class="reasons"><b>多角的評価の内訳</b><span class="ex">（オッズ以外の見方。プラス＝オッズより来やすい）</span>：${Object.entries(x.multiParts).sort((p, q) => q[1] - p[1]).map(([g, v]) => `${esc(g)} <b class="${v > 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${v.toFixed(2)}</b>`).join("　") || "特になし"}</div>` : ""}<div class="reasons">${x.reasons.length ? x.reasons.map(([k, v]) =>
+    if (open.has(h.umaban)) rows.push(`<tr class="det"><td colspan="${hasRes ? 12 : 11}">${x.multiParts ? `${x.h2h && x.h2h.length ? `<div class="reasons"><b>対戦成績</b>（同じレースを走った馬）：${x.h2h.map(v => `<span class="${v.won ? "pos" : "neg"}">${v.won ? "先着" : "負け"}</span> ${v.umaban} ${esc(v.name)}（今回${v.pop}番人気）${esc(v.venue)} ${esc(v.date)} ${v.dist}m ${v.me}着 vs ${v.him}着`).join("<br>")}</div>` : ""}${h.toga ? `<div class="reasons"><b>当該成績</b>（1着-2着-3着-着外）：${[["total", "通算"], ["jockey", "この騎手"], ["place", "この場"], ["dist", "この距離"]].filter(([k]) => h.toga[k]).map(([k, l]) => `${l} ${h.toga[k].join("-")}`).join("　")}${h.toga.best ? `　持ち時計 ${esc(h.toga.best.venue)}${esc(h.toga.best.baba)} ${Math.floor(h.toga.best.time / 60)}:${(h.toga.best.time % 60).toFixed(1).padStart(4, "0")}（${h.toga.best.finish}着）` : ""}</div>` : ""}${h.point ? `<div class="reasons"><b>ポイント（記者）</b>：${x.pointTone ? `<b>${esc(x.pointTone)}</b>　` : ""}${esc(h.point)}</div>` : ""}${x.wakuNote ? `<div class="reasons"><b>枠</b>：${esc(x.wakuNote)}（注目馬を選ぶ時に使用）</div>` : ""}${x.wkCmp ? `<div class="reasons"><b>前回の追い切りと比べて</b>：${esc(x.wkCmp.text)}${x.wkCmp.prevGood === true ? "・前走は好走" : x.wkCmp.prevGood === false ? "・前走は凡走" : ""}</div>` : ""}${x.qw != null ? `<div class="reasons"><b>1着の見込み（学び中）</b>：${pct(x.qw)}（オッズからは${pct(x.pm)}）</div>` : ""}<div class="reasons"><b>多角的評価の内訳</b><span class="ex">（オッズ以外の見方。プラス＝オッズより来やすい）</span>：${Object.entries(x.multiParts).sort((p, q) => q[1] - p[1]).map(([g, v]) => `${esc(g)} <b class="${v > 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${v.toFixed(2)}</b>`).join("　") || "特になし"}</div>` : ""}<div class="reasons">${x.reasons.length ? x.reasons.map(([k, v]) =>
       `<span class="${v > 0 ? "pos" : "neg"}">${esc(k)} ${v > 0 ? "+" : ""}${v}</span>`).join("") : "<span>補正なし（市場の評価どおり）</span>"}</div></td></tr>`);
   }
   for (const h of scratched) rows.push(`<tr class="scr"><td></td><td><span class="ub">${h.umaban}</span></td><td><div class="nm">${esc(h.name)}</div><div class="sub">取消・除外</div></td><td colspan="${hasRes ? 9 : 8}"></td></tr>`);
@@ -3391,11 +3398,11 @@ function parseNow() {
 // 結果ページかどうか：「払戻金」か、「着差」だけの見出し行。厩舎の話の「着差以上に強い競馬」などで結果と間違えないように
 const isResultPage = t => /払戻金|(?:^|\n)\s*着\s*差\s*(?:\n|$)/.test(t);
 const KINDS = [["出馬表", t => /(?:^|\n)\s*(牡|牝|セン?)\d{1,2}\s*(?:\n|$)|逃\d+先\d+差\d+追\d+/.test(t)], ["見出し", t => /\d+回\S+?\d+日目/.test(t) && !/逃\d+先\d+差\d+追\d+/.test(t)], ["調教", t => /\n\s*\d+\t[^\t\n]+\t[^\t\n]+\t?(→|↗|↘)/.test(t)],
-  ["うまかつ", t => /うまかつ/.test(t)], ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t) && !/うまかつ/.test(t)], ["ポイント", t => /ポイント\s*\n\s*枠\s*\n\s*番\t馬\s*\n\s*番\t馬\s*名\s*\n\s*ポイント/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["レース結果", isResultPage]];
+  ["うまかつ", t => /うまかつ/.test(t)], ["厩舎の話", t => /(?:^|\n)\s*[◎○△▲][^\n]*?(【|――)/.test(t) && !/うまかつ/.test(t)], ["ポイント", t => /ポイント\s*\n\s*枠\s*\n\s*番\t馬\s*\n\s*番\t馬\s*名\s*\n\s*ポイント/.test(t)], ["馬体重", t => /選択した馬を連続で開く/.test(t) || (/\n\s*最終\s*\n/.test(t) && !/オッズ（単勝・複勝/.test(t))], ["パドック", t => /評価はＳ→Ａ|パドック情報\s*\n\s*評価|(?:^|\n)[SABC穴]\n\[?[①-⑳]/.test(t)], ["オッズ", t => /単勝・複勝・枠連|\n[^\t\n]+\t\d+\.\d\t\d+\.\d-\d+\.\d/.test(t)], ["当該成績", t => /(?:^|\n)\s*(?:ﾄｰﾀﾙ|トータル)\t\d+-\d+-\d+-\d+/.test(t)], ["レース結果", isResultPage]];
 // 「1R ２歳未勝利」、または中央のスマホの出馬表「09：45\t福島」の次の行の「1」
 const raceNo = t => { const m = t.match(/(?:^|\n)[ \t\u3000]*(\d{1,2})R[ \t\u3000]+\S/) || t.match(/(?:^|\n)\d{1,2}[：:]\d{2}\t(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)[ \t]*\r?\n[ \t]*(\d{1,2})[ \t]*(?:\r?\n|$)/); return m ? m[1] : null; };
 // 項目ごとの貼り付けボタン。押した項目の欄だけ出す
-const SLOTS = [["出馬表", "過去走（能力表）"], ["うまかつ", "うまかつ（佐賀）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["ポイント", "ポイント（記者）"], ["レース結果", "結果"]];
+const SLOTS = [["出馬表", "過去走（能力表）"], ["うまかつ", "うまかつ（佐賀）"], ["馬体重", "出走表（印・展開・馬体重・オッズ）"], ["調教", "調教"], ["厩舎の話", "厩舎の話"], ["オッズ", "オッズ（単勝・複勝）"], ["パドック", "パドック"], ["ポイント", "ポイント（記者）"], ["当該成績", "当該成績"], ["レース結果", "結果"]];
 let slotKind = null;
 function chips() {
   const have = new Set(pages.flatMap(p => p.kinds));
