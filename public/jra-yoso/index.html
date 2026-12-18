@@ -2547,7 +2547,7 @@ const sortedDocs = () => [...docs.entries()].map(([id, d]) => ({ id, ...d })).fi
 let paperView = (() => { try { return localStorage.getItem("paperView") || "paper"; } catch (e) { return "paper"; } })();
 function setView(v) { paperView = v; try { localStorage.setItem("paperView", v); } catch (e) {}
   $("#paperwrap").hidden = v !== "paper"; $("#tablewrap").hidden = v === "paper"; const ph = document.getElementById("paperhead"); if (ph) ph.hidden = v !== "paper";
-  document.querySelectorAll("#viewsw button").forEach(b => b.classList.toggle("on", b.dataset.view === v)); }
+  document.querySelectorAll("#viewsw button").forEach(b => b.classList.toggle("on", b.dataset.view === v)); if (v === "paper") fitPaper(); }
 function rating(hs, race) {
   // 格付け：中央は過去走のスピード指数、地方は走破タイム（同じ競馬場・距離の、このレースの馬たちの過去走の真ん中と比べる）。良い方2走の平均で順位
   const pool = {}; hs.forEach(h => (h.last3 || []).forEach(q => { if (q && q.time && q.dist && q.venue !== "調教試験") (pool[q.venue + q.dist] ||= []).push(q.time); }));
@@ -2586,6 +2586,10 @@ function jockeyStyleTag(h, m) {
   const r = (g.y + 2) / (g.p + 2), lab = `${g.y}/${g.n}頭・見込み${g.p.toFixed(1)}頭`;
   return r >= 1.25 ? `<span class="tr-blue" title="${esc(jk)}が${st}の馬で ${lab}">騎手◎${st} ${g.y}/${g.n}</span>` : r <= 0.75 ? `<span class="tr-red" title="${esc(jk)}が${st}の馬で ${lab}">騎手×${st} ${g.y}/${g.n}</span>` : "";
 }
+// 新聞の欄の高さを、中身が一番多い馬に合わせて広げる（「穴そろい」「狙い」や長い取捨が見切れないように）
+function fitPaper() { const P = document.getElementById("paper"); if (!P || !P.offsetParent) return;
+  for (const k of ["mark", "info", "odds", "tk", "tr"]) { const cs = [...P.querySelectorAll(".col .c-" + k)], hd = P.querySelector(".lab .h-" + k); cs.forEach(c => c.style.height = ""); if (hd) hd.style.height = "";
+    if (!cs.length) continue; const base = cs[0].clientHeight, mx = Math.max(...cs.map(c => c.scrollHeight)); if (mx > base) { cs.forEach(c => c.style.height = (mx + 1) + "px"); if (hd) hd.style.height = (mx + 1) + "px"; } } }
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
   const JS = jockeyStyle();
@@ -2614,7 +2618,7 @@ function renderPaper(a, order) {
       <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point.length > 60 ? h.point.slice(0, 60) + "…" : h.point)}` : ""}</div>
     </div>`; }).join("");
   const lab = `<div class="lab"><div class="h-waku">馬番</div><div class="h-mark">印</div><div class="h-name">馬名</div><div class="h-info">騎手</div><div class="h-odds">単勝</div><div class="h-tk">取捨</div><div class="h-tr">特性</div><div class="h-past">前走</div><div class="h-past">二走前</div><div class="h-past">三走前</div><div class="h-cm">調教・厩舎</div></div>`;
-  $("#paper").innerHTML = lab + cols;
+  $("#paper").innerHTML = lab + cols; fitPaper();
   let ph = document.getElementById("paperhead"); if (!ph) { ph = document.createElement("div"); ph.id = "paperhead"; ph.className = "paperhead"; $("#paperwrap").before(ph); }
   ph.innerHTML = `<div class="t">${esc(r.venue || "")} ${r.no ?? "?"}R　${esc(r.name || "")} ${esc(r.class || "")}　${r.distance ?? ""}m ${esc(r.course || "")}</div>` +
     (r.tenkai ? `<div class="k">展開 ペース${esc(r.tenkai.pace || "?")}：${["逃げ", "好位", "中位", "後方"].map(gp => { const us = r.tenkai.order.filter(u => r.tenkai.group[u] === gp); return us.length ? gp + us.map(C).join("") : ""; }).filter(Boolean).join("　")}</div>` : "") +
