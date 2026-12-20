@@ -2590,6 +2590,18 @@ function jockeyStyleTag(h, m) {
 function fitPaper() { const P = document.getElementById("paper"); if (!P || !P.offsetParent) return;
   for (const k of ["mark", "info", "odds", "tk", "tr"]) { const cs = [...P.querySelectorAll(".col .c-" + k)], hd = P.querySelector(".lab .h-" + k); cs.forEach(c => c.style.height = ""); if (hd) hd.style.height = "";
     if (!cs.length) continue; const base = cs[0].clientHeight, mx = Math.max(...cs.map(c => c.scrollHeight)); if (mx > base) { cs.forEach(c => c.style.height = (mx + 1) + "px"); if (hd) hd.style.height = (mx + 1) + "px"; } } }
+// 逃げ馬予想（12/20 ユーザーの判断・新聞に出すだけ）：過去3走で最初のコーナーを1番手で回った回数が一番多い馬（同じなら平均の位置が前の馬）。
+// 記録616Rで、本当に1番手で回ったのは 1番手予想 35〜40%・上位2頭のどちらか 53〜62%、競馬ブックの展開予想の先頭と同じ馬なら 63〜72%
+function nigeYoso(hs, race) {
+  const P = h => (h.last3 || []).filter(q => q && q.venue !== "調教試験" && q.first_corner && q.field), pos = q => (q.first_corner - 1) / Math.max(1, q.field - 1);
+  const nc = h => P(h).filter(q => q.first_corner === 1).length;
+  const L = hs.filter(h => P(h).length).map(h => ({ u: h.umaban, n: nc(h), s: nc(h) - P(h).reduce((t, q) => t + pos(q), 0) / P(h).length / 10 })).sort((a, b) => b.s - a.s);
+  if (!L.length) return null;
+  const tk = race && race.tenkai && race.tenkai.order && race.tenkai.order.length ? race.tenkai.order[0] : null, agree = tk != null && tk === L[0].u;
+  const others = L.slice(1).filter(x => x.n > 0).length;
+  const note = agree ? "競馬ブックの展開予想と同じ（記録では約7割が本当に逃げた）" : L[0].n === 0 ? "過去3走で逃げた馬がいない（当てにくい・記録では1〜2割）" : L[0].n >= 2 && !others ? "ほかに逃げた馬がいない（記録では約5割）" : "記録では約4割";
+  return { u1: L[0].u, u2: L[1] ? L[1].u : null, n1: L[0].n, tk, agree, note };
+}
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
   const JS = jockeyStyle();
@@ -2597,6 +2609,7 @@ function renderPaper(a, order) {
   const twoA = a.toshu && a.toshu.twoHorse ? a.toshu.anchor : null, twoB = twoA ? (a.toshu.partners || [])[0] : null, twoAa = twoA ? anaAOf(a) : null;
   const rk = rating(hs, r), sortedOdds = a.rows.slice().sort((p, q) => p.h.odds - q.h.odds), popOf = x => sortedOdds.indexOf(x) + 1;
   const C = u => String.fromCharCode(0x2460 + u - 1);
+  const NY = nigeYoso(hs, r);
   const cols = hs.slice().sort((p, q) => p.umaban - q.umaban).map(h => {
     const x = byU.get(h.umaban) || { mark: "", reasons: [] }, sc = h.stable_comment || {}, T = OiModel.traits(h, r), g = rk[h.umaban];
     const L = (h.last3 || []).filter(q => q && q.venue !== "調教試験").slice(-3).reverse();
@@ -2612,7 +2625,7 @@ function renderPaper(a, order) {
       <div class="cell c-name"><div class="v2">${esc(h.sire || "")}</div><div class="v">${esc(h.name)}</div></div>
       <div class="cell c-info">${esc(h.sex_age || "")} ${h.weight || ""}<br><b>${esc(h.jockey || "")}</b>${h.apprentice ? esc(h.apprentice) : ""}<br><span style="font-size:10.5px">${esc(h.trainer || "")}${h.bw_diff_input != null ? ` ${h.bw_diff_input > 0 ? "+" : ""}${h.bw_diff_input}kg` : ""}</span></div>
       <div class="cell c-odds"><b>${h.odds ?? (x.pseudo ? "(" + x.pseudo + ")" : "-")}</b>${pop ? `<span style="font-size:10.5px">倍 ${pop}人</span>` : ""}<br><span style="font-size:10.5px">多角 ${x.q3 != null ? Math.round(x.q3 * 100) + "%" : "-"}${x.value ? `（×${x.value.toFixed(1)}）` : ""}</span>${(a.toshu.multiPicks || []).includes(x) ? `<br><b style="color:#c4161c">狙い</b>` : ""}${x.soroi ? `<br><b style="color:#c4161c">穴そろい</b>` : ""}</div>
-      <div class="cell c-tk">${tk ? esc(tk) : "&nbsp;"}${g ? `<br><span style="font-size:10.5px">格付${g.rank}位(${g.grade})</span>` : ""}${h.tenkai ? `<br><span style="font-size:10.5px">展開:${esc(h.tenkai.group)}</span>` : ""}${x.senkoVRank || x.matsuVRank ? `<br><span style="font-size:10.5px" title="先行力：過去走の1コーナーの位置（と展開予想）／末脚力：過去走の上がり3F（距離をそろえて比べる）と、位置を上げた分">先行${x.senkoVRank ? x.senkoVRank + "位" : "－"}・末脚${x.matsuVRank ? x.matsuVRank + "位" : "－"}</span>` : ""}</div>
+      <div class="cell c-tk">${tk ? esc(tk) : "&nbsp;"}${NY && NY.u1 === h.umaban ? `<br><b style="color:#c4161c">逃げ予想</b>` : NY && NY.u2 === h.umaban ? `<br><span style="font-size:10.5px;color:#c4161c">逃げ予想2番手</span>` : ""}${g ? `<br><span style="font-size:10.5px">格付${g.rank}位(${g.grade})</span>` : ""}${h.tenkai ? `<br><span style="font-size:10.5px">展開:${esc(h.tenkai.group)}</span>` : ""}${x.senkoVRank || x.matsuVRank ? `<br><span style="font-size:10.5px" title="先行力：過去走の1コーナーの位置（と展開予想）／末脚力：過去走の上がり3F（距離をそろえて比べる）と、位置を上げた分">先行${x.senkoVRank ? x.senkoVRank + "位" : "－"}・末脚${x.matsuVRank ? x.matsuVRank + "位" : "－"}</span>` : ""}</div>
       <div class="cell c-tr">${jockeyStyleTag(h, JS)}${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
       ${past}
       <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point.length > 60 ? h.point.slice(0, 60) + "…" : h.point)}` : ""}</div>
@@ -2622,6 +2635,7 @@ function renderPaper(a, order) {
   let ph = document.getElementById("paperhead"); if (!ph) { ph = document.createElement("div"); ph.id = "paperhead"; ph.className = "paperhead"; $("#paperwrap").before(ph); }
   ph.innerHTML = `<div class="t">${esc(r.venue || "")} ${r.no ?? "?"}R　${esc(r.name || "")} ${esc(r.class || "")}　${r.distance ?? ""}m ${esc(r.course || "")}</div>` +
     (r.tenkai ? `<div class="k">展開 ペース${esc(r.tenkai.pace || "?")}：${["逃げ", "好位", "中位", "後方"].map(gp => { const us = r.tenkai.order.filter(u => r.tenkai.group[u] === gp); return us.length ? gp + us.map(C).join("") : ""; }).filter(Boolean).join("　")}</div>` : "") +
+    (NY ? `<div class="k"><b>逃げ予想</b>　${C(NY.u1)}${NY.n1 ? `（過去3走で${NY.n1}回逃げ）` : ""}${NY.u2 ? `・2番手${C(NY.u2)}` : ""}　${NY.tk != null && !NY.agree ? `競馬ブックは${C(NY.tk)}　` : ""}${esc(NY.note)}</div>` : "") +
     (r.kenkai ? `<div class="k"><b>見解</b>　${esc(r.kenkai)}</div>` : "");
   setView(paperView);
 }
