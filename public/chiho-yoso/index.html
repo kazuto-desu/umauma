@@ -660,14 +660,6 @@ details.others[open] { display: grid; gap: 10px }
     </section>
   </div>
 
-  <section class="panel ex" aria-label="このモデルについて">
-    <h2>判定の仕組み</h2>
-    <div class="notes">
-      <p><b>推定勝率</b>：単勝オッズから出した市場の勝率を土台に、競馬ブックの情報で上下させています。補正点の材料は、厩舎の話の印と内容（休み明けで前向きか、△の理由が状態か気性か）、調教の短評、前走の着順と位置取り、転入初戦・遠征馬、当日の馬体重（連戦で+10kg以上は大きく減点、休み明けの増量は成長とみなす）、新馬の能力試験タイムです。</p>
-      <p><b>判定</b>：1番人気が2倍未満なら狙い馬の馬券は買わない（「押さえ」になる）。5〜50倍の馬で期待値が1.10以上なら「通常」（3点・300円）、期待値1.40以上かつ補正+4以上なら「勝負」（5点・500円）。買い目は、狙い馬の単勝と、勝つ確率が高い相手2頭とのワイド。それ以外（前は見送りにしていたレース）は<b>「押さえ」</b>：危険でない人気馬（1番人気から順に）を軸に、6番人気以下の注目2頭へワイド（2点・200円）。荒れたレースを丸ごと見送らないためです。勝負のときは、さらに馬連・馬単を期待値の高い順に2点足します（中穴は2〜3着に来ることも多いため、ワイドを必ず入れています）。</p>
-      <p><b>注意</b>：馬連・馬単・ワイドの期待値は、単勝オッズから推定した配当で計算した目安です。実際のオッズとはずれ、単勝の期待値より甘めに出ます。成績は「成績・記録」タブで、記録したレースから自動で集計されます。</p>
-    </div>
-  </section>
 </div>
 
 <script>// 地方競馬 予想モデル v2（回収率重視・中穴狙い。設定は大井のデータで決めたもの）
@@ -3067,6 +3059,7 @@ function meetingSummary(date, venue) {
 // 予想タブ用の一言（その日の傾向）
 function renderBiasHint() {
   if (APPC.kind === "jra") { $("#biasHint").hidden = true; renderBaba(); return; }
+  $("#biasHint").hidden = true; return; // 12/21 予想タブの「今日の傾向」は出さない（ユーザーの判断。その日の傾向は同じ日の後半にも次の日にもほとんど続かない：全場103日で相関-0.07〜0.29）
   const date = $("#date").value, venue = (current && !isSample && current.race.venue) || APPC.defVenue;
   const day = dayDocs(date, venue);
   if (!day.length) { const ms = meetingSummary(date, venue);
@@ -3208,7 +3201,7 @@ function render() {
       return ms.length ? `<div class="courseline">道中で捲ってきそうな馬：${ms.map(([h, m]) => `<b>${h.umaban} ${esc(h.name)}</b>（${m.of}走中${m.n}回${m.recent ? "・前走で捲り" : ""}）`).join("、")}<br><span class="sub ex">過去走の通過順で、4番手より後ろから3つ以上（頭数の4分の1以上）順位を上げた走がある馬。捲るタイプの馬で、展開の目安です。記録の1,605走では、捲り切った走は91%が3着内、捲り失敗は20%でした。ただし、前に捲ったことは次の好走の目安にはならない（前の走で捲った馬の次の走は3着内19%・同じ人気の平均25%）ので、点数には入れていません。</span></div>` : ""; })() +
     (r.tenkai ? (() => { const C = u => String.fromCharCode(0x2460 + u - 1), G = ["逃げ", "好位", "中位", "後方"];
       return `<div class="courseline">展開予想（競馬ブック）：ペース <b>${esc(r.tenkai.pace || "？")}</b>${{ H: "（ハイ）", M: "（ミドル）", S: "（スロー）" }[r.tenkai.pace] || ""}　${G.map(g => { const us = r.tenkai.order.filter(u => r.tenkai.group[u] === g); return us.length ? `${g} <b>${us.map(C).join("")}</b>` : ""; }).filter(Boolean).join("　")}<br><span class="sub ex">並び順を「前に行く順番」として使い、ペースがHなら先行の評価を少し下げ、Sなら少し上げています。</span></div>`; })() : "") +
-    (r.jra ? `<span class="tag">中央</span>` : "") + (APPC.kind === "jra" ? `<span class="tag sample">判定の基準は地方（大井）のデータで作ったもの。中央の記録が貯まったら作り直します</span>` : r.venue && r.venue !== "大井" ? `<span class="tag sample">判定の基準は大井のデータで作ったもの</span>` : "");
+    (r.jra ? `<span class="tag">中央</span>` : "") + (APPC.kind === "jra" ? `<span class="tag sample">判定の基準は地方（大井）のデータで作ったもの。中央の記録が貯まったら作り直します</span>` : "");
 
   const cls = { 勝負: "strong", 通常: "normal", 押さえ: "hold", ころがし: "roll", 見送り: "skip", オッズ待ち: "skip" }[a.verdict.replace(/^仮・/, "")];
   const isRoll = a.verdict.replace(/^仮・/, "") === "ころがし";
@@ -3314,7 +3307,7 @@ function render() {
           (a.toshu.skipWhy ? `<div class="tv-hits0">見送り：${esc(a.toshu.skipWhy)}</div>` : "") +
           ((a.toshu.refByType || []).length ? `<div class="tv-lb ref">参考（買わない）</div><div class="tv-types ref">${a.toshu.refByType.map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` : "");
       } else bet = "";
-      bet += ichiMarks.length ? `<div class="tv-marks2">独自の印　${ichiMarks.map(y => `<span class="nw">${y.mark}${y.h.umaban}${fs(y).replace(/<[^>]+>/g, "").replace(" → ", "→")}</span>`).join("　")}</div>` : "";
+      // 12/21 「独自の印」は出さない（ユーザーの判断。前の予想方法の印で、今の軸・穴とまぎらわしい）
       res = ""; topWhy = "";
       // 結果が入ったら、記録している買い目（発走前に出したもの）のうち当たった馬券と配当を出す
       if (pays2 && a.bets && a.bets.length) { const hits = a.bets.map(b => [b, OiModel.settle([b], pays2).ret]).filter(([, v]) => v > 0), sum = hits.reduce((s, [, v]) => s + v, 0);
