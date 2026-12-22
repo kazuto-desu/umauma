@@ -1558,6 +1558,10 @@ details.others[open] { display: grid; gap: 10px }
       toshu.would = { verdict: toshu.verdict, bets: toshu.bets.map(b => ({ type: b.type, combo: b.combo })), roll: toshu.rollPick ? toshu.rollPick.h.umaban : null };
       Object.assign(toshu, { verdict: "見送り", reason: `障害レースは記録がそろうまで見送り（本来は${toshu.would.verdict}：${toshu.reason}）`, bets: [], rollPick: null, partners: [] });
     } else if (shogai) toshu.reason = `障害レース。${toshu.reason}`;
+    // 12/22 ユーザーの判断：硬め確率（馬連が1〜3番人気の2頭で決まる見込み）が65%以上のレースは見送り。記録483Rで190%→204%（前半153→166%・後半212→228%、12/14〜131→147%）。65%以上で買っていた45Rは13,800円→2,480円
+    if (toshu.twoHorse && toshu.verdict === "勝負" && !toshu.forced && cfg.katSkip !== false) { const so = rows.filter(r => !r.h.scratched && r.h.odds > 0).sort((x, y) => x.h.odds - y.h.odds);
+      if (so.length >= 5) { const q = so.map(r => 1 / r.h.odds), s = q.reduce((t, x) => t + x, 0), p = q.map(x => x / s); let kv = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) kv += p[i] * p[j] / (1 - p[i]);
+        if (kv >= (cfg.katSkipTh ?? 0.65)) { const kp = Math.round(kv * 100); Object.assign(toshu, { verdict: "見送り", reason: `硬め確率が${kp}%で、1〜3番人気の2頭で決まりそうな硬いレースなので見送り（記録では65%以上で回収18%。本来は${toshu.tier || ""}：${toshu.reason}）`, refByType: [...(toshu.byType || []), ...(toshu.refByType || [])], bets: [], byType: [], skipWhy: `硬め確率${kp}%（65%以上の硬いレース）`, katSkip: kp, tier: null }); } } }
     // 見送りの時の参考：信頼の馬（人気の高い順で最初の1頭）の複勝。判定の買い目には入れず、買うかは自分で決める
     if (toshu.verdict === "見送り") toshu.ref = popular.find(r => r.toshu === "信頼") || null;
     // 注目馬の複勝（中央版）：勝負以外のレースでも、注目馬2頭の複勝を100円ずつ。障害は買わない。ころがしとは別の財布で数える
