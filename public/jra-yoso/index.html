@@ -1568,7 +1568,7 @@ details.others[open] { display: grid; gap: 10px }
     // 単勝100円＋独自評価の上位2頭への馬連100円ずつを、判定（見送りでも）とは別に買う。記録112開催日・全レースで3つの時期とも 246%/224%/143%（1日0.6回当たり・馬連の配当の真ん中3,910円）
     if (toshu.twoHorse && !shogai && cfg.zure !== false) {
       const D = rows.filter(r => !r.h.scratched && r.dokRank).sort((x, y) => x.dokRank - y.dokRank);
-      const Z = rows.filter(r => !r.h.scratched && r.dokRank && (r.popRank0 || 0) >= (cfg.zurePop ?? 5) && r.popRank0 - r.dokRank >= (cfg.zureGap ?? 4) && r.h.odds > 0 && r.h.odds < (cfg.zureMaxOdds ?? 100));
+      const Z = rows.filter(r => !r.h.scratched && r.dokRank && (r.popRank0 || 0) >= (cfg.zurePop ?? 5) && r.popRank0 - r.dokRank >= (cfg.zureGap ?? 4) && r.h.odds > 0 && r.h.odds < (cfg.zureMaxOdds ?? 100)).sort((x, y) => x.dokRank - y.dokRank).slice(0, cfg.zureMax ?? 2); // 12/23 ユーザーの判断：ずれ馬は独自評価が上の2頭まで（記録604Rで 246/224/144%→255/246/153%、1頭に絞るとどの選び方でも大きく下がる）
       // 12/22 ユーザーの判断：ずれ馬の追い切りが速ければ「時計速い」と書く（表示だけ）。最終追い切りの上がり3Fを追い方でそろえ（馬なり-0.84秒・強め-0.42秒）、コースのふだんの時計（記録の平均・ばらつき）より0.4ばらつき分以上速い馬。記録では速いずれ馬の回収率は3つの時期とも236%以上
       const WKB = { 川崎調教場: [38.84, 1.44], 船橋外: [37.98, 1.38], 浦和調教場: [40.51, 1.27], 大井外: [38.17, 1.33], 小林外: [38.14, 1.41], 西脇: [39.78, 1.92], 園田: [39.44, 2.05] };
       const wkFast = h => { const W = (h.workouts || []).filter(w => !w.prev && w.times && w.times.length >= 2); if (!W.length) return false; const w = W[W.length - 1], t = w.times[w.times.length - 1], b = WKB[w.course]; if (!b || !(t > 30 && t < 50)) return false;
