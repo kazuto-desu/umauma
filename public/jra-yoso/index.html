@@ -2508,7 +2508,7 @@ function postOf(d) { const r = d.race && d.race.race; if (r && r.post_time) retu
 setInterval(() => { try { if ($("#date").value === todayJST()) renderRaceBar(); } catch (e) {} }, 30000);
 function renderRaceBar() {
   const date = $("#date").value, cid = curId();
-  const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => (b[1].hasResult ? 1 : 0) - (a[1].hasResult ? 1 : 0) || a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no); // 12/24 ユーザーの希望：結果を入れたレースを上にまとめる
+  const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => (b[1].hasResult ? 1 : 0) - (a[1].hasResult ? 1 : 0) || (postOf(a[1]) || "99:99").localeCompare(postOf(b[1]) || "99:99") || a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no); // 12/24 ユーザーの希望：結果を入れたレースを上にまとめ、その後は発走時刻の順
   const multi = new Set(list.map(([, d]) => d.venue)).size > 1;
   const isToday = date === todayJST(), now = nowHM(), toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
   const nextId = isToday ? (list.filter(([, d]) => !d.hasResult && postOf(d) && postOf(d) >= now).sort((a, b) => postOf(a[1]).localeCompare(postOf(b[1])))[0] || [null])[0] : null;
