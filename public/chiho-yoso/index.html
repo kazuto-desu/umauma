@@ -3520,6 +3520,14 @@ const OddsOCR = (() => {
       const cell = cellCanvas(src, src.width * 0.18, r.cy - pitch * 0.3, r.winX0 - 8, r.cy + pitch * 0.3);
       const { data: dd } = await jpn.recognize(cell); r.ocr = kana(dd.text);
     }
+    // 12/24 ユーザーの希望：除外・取消の行（数字が無いので上では拾えない）も探す。数字の行と同じ間隔で、数字の行が無い所を上下に見て、
+    // 単勝・複勝の欄に「除外」「取消」があれば、その行の馬名を読む
+    const scrRows = [];
+    { const x0 = Math.min(...rows.map(r => r.winX0)), ys = rows.map(r => r.cy), top = Math.min(...ys), bot = Math.max(...ys);
+      const cand = []; for (let k = -6; k <= Math.round((bot - top) / pitch) + 6; k++) { const y = top + k * pitch; if (y - pitch * 0.4 < 0 || y + pitch * 0.4 > src.height) continue; if (ys.some(v => Math.abs(v - y) < pitch * 0.5)) continue; cand.push(y); }
+      if (cand.length) { onStep && onStep("画像を読んでいます（除外・取消）…"); await jpn.setParameters({ tessedit_pageseg_mode: "7" });
+        for (const y of cand) { const { data: od } = await jpn.recognize(cellCanvas(src, x0 - 8, y - pitch * 0.3, src.width, y + pitch * 0.3)); const ot = (od.text || "").replace(/\s/g, "");
+          if (!/除|外|取|消/.test(ot)) continue; const { data: nd } = await jpn.recognize(cellCanvas(src, src.width * 0.18, y - pitch * 0.3, x0 - 8, y + pitch * 0.3)); const nm = kana(nd.text); if (nm) scrRows.push({ ocr: nm, cy: y, stop: /取|消/.test(ot) ? "取消" : "除外" }); } } }
     await jpn.terminate();
     // 出走馬の名前と突き合わせる（似ている順に1頭ずつ決める）
     const pairs = [];
@@ -3527,7 +3535,9 @@ const OddsOCR = (() => {
     pairs.sort((a, b) => b.s - a.s);
     const usedR = new Set(), usedH = new Set(), hits = [];
     for (const p of pairs) { if (p.s < 0.5 || usedR.has(p.i) || usedH.has(p.h.umaban)) continue; usedR.add(p.i); usedH.add(p.h.umaban); hits.push({ ...rows[p.i], h: p.h, score: p.s }); }
-    return { rows, hits };
+    const scr = [];
+    for (const s of scrRows) { let best = null; horses.forEach(h => { if (usedH.has(h.umaban)) return; const b = kana(h.name); if (!b) return; const sc = 2 * lcs(s.ocr, b) / (s.ocr.length + b.length); if (sc >= 0.5 && (!best || sc > best.s)) best = { h, s: sc }; }); if (best) { usedH.add(best.h.umaban); scr.push({ h: best.h, stop: s.stop }); } }
+    return { rows, hits, scr };
   }
   return { read, fixNum };
 })();
@@ -3538,19 +3548,20 @@ $("#ocrFile").addEventListener("change", async e => {
   const horses = current.horses.filter(h => !h.scratched);
   try {
     msg("文字を読む仕組みを準備しています…（初めての時は少し時間がかかります）");
-    const { rows, hits } = await OddsOCR.read(f, horses, msg);
-    if (!hits.length) { msg(rows.length ? "オッズの数字は読めましたが、馬名が出走馬と合いませんでした。このレースのオッズの画面か確かめてください。" : "オッズの数字を読めませんでした。単勝・複勝の表が写った画面で試してください。"); return; }
+    const { rows, hits, scr = [] } = await OddsOCR.read(f, horses, msg);
+    if (!hits.length && !scr.length) { msg(rows.length ? "オッズの数字は読めましたが、馬名が出走馬と合いませんでした。このレースのオッズの画面か確かめてください。" : "オッズの数字を読めませんでした。単勝・複勝の表が写った画面で試してください。"); return; }
     // 前に画像から読んだ分があれば足し合わせる（スクショを2枚に分けた時）。同じ馬は新しい方
     const OCRH = "単勝・複勝（画像から）";
     const lines = new Map();
     const prev = pages.find(pg => pg.kinds.includes("オッズ") && pg.text.startsWith(OCRH));
     if (prev) prev.text.split("\n").slice(1).forEach(l => { const nm = l.split("\t")[0]; if (nm) lines.set(nm, l); });
     hits.forEach(x => lines.set(x.h.name, `${x.h.name}\t${x.win.toFixed(1)}\t${x.place[0].toFixed(1)}-${x.place[1].toFixed(1)}`));
+    scr.forEach(x => lines.set(x.h.name, `${x.h.name}\t${x.stop}`));
     const text = OCRH + "\n" + horses.filter(h => lines.has(h.name)).map(h => lines.get(h.name)).join("\n");
     const miss = horses.filter(h => !lines.has(h.name));
     slotKind = null; $("#slot").hidden = true;
     addPage(text, "オッズ");
-    msg(`画像から${hits.length}頭のオッズを読みました${miss.length ? `。まだ無い馬：${miss.map(h => h.umaban + "番").join("・")}（続きの画面のスクショも読ませるか、オッズのページを貼ってください）` : "。全頭そろいました。念のため表のオッズが画面と合っているか確かめてください"}。`);
+    msg(`画像から${hits.length}頭のオッズを読みました${scr.length ? `（${scr.map(x => x.h.umaban + "番は" + x.stop).join("・")}）` : ""}${miss.length ? `。まだ無い馬：${miss.map(h => h.umaban + "番").join("・")}（続きの画面のスクショも読ませるか、オッズのページを貼ってください）` : "。全頭そろいました。念のため表のオッズが画面と合っているか確かめてください"}。`);
     $("#ocrMsg").hidden = false; $("#msg").textContent = $("#ocrMsg").textContent; $("#msg").className = "msg ok";
   } catch (err) { msg("読めませんでした：" + (err.message || err)); }
 });
