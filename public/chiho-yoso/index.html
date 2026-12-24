@@ -1579,7 +1579,7 @@ details.others[open] { display: grid; gap: 10px }
       toshu.zure = Z.map(z => ({ umaban: z.h.umaban, pop: z.popRank0, dok: z.dokRank, odds: z.h.odds, fast: wkFast(z.h) }));
       if (Z.length) {
         const zt = { type: "単勝", note: "ずれ馬", bets: Z.map(z => ({ type: "単勝", combo: `${z.h.umaban}`, odds: z.h.odds, amt: 100 })) };
-        const zu = { type: "馬連", note: "ずれ馬→独自評価の上位2頭", bets: Z.flatMap(z => D.filter(x => x !== z).slice(0, 2).map(x => ({ type: "馬連", combo: [z.h.umaban, x.h.umaban].sort((a, b) => a - b).join("-"), amt: 100 }))) };
+        const zu = { type: "馬連", note: "ずれ馬→独自評価の上位2頭", bets: Z.flatMap(z => D.filter(x => x !== z).slice(0, 2).map(x => ({ type: "馬連", combo: [z.h.umaban, x.h.umaban].sort((a, b) => a - b).join("-"), amt: 100 }))).filter((b, i, A) => A.findIndex(y => y.combo === b.combo) === i) }; // 12/24 ユーザーの判断：ずれ馬2頭で同じ組が2回出たら1回にまとめる
         toshu.byType = [...(toshu.byType || []), zt, zu]; toshu.bets = [...(toshu.bets || []), ...[zt, zu].flatMap(t => t.bets.map(b => ({ ...b, note: `${t.type}：${t.note}` })))];
         const zs = Z.map(z => `${z.h.umaban}番（${z.popRank0}番人気・独自${z.dokRank}位）`).join("・");
         if (toshu.verdict === "見送り") Object.assign(toshu, { verdict: "ずれ馬", reason: `ずれ馬：${zs}。本線は見送り（${toshu.reason}）` });
