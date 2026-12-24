@@ -502,6 +502,8 @@ details.others[open] { display: grid; gap: 10px }
 .racebar .rb.hit { background: #1f8a4c; color: #fff; border-color: #1f8a4c } .racebar .rb.hit small { color: #e6f5ec }
 .racebar .rb.done.on, .racebar .rb.hit.on { outline: 3px solid var(--ink); outline-offset: 1px }
 .racebar .rb.new { color: var(--blue); border-style: dashed }
+.racebar .rb .rt { font-style: normal; font-size: .66rem; color: var(--muted); font-weight: 600 } .racebar .rb.on .rt, .racebar .rb.hit .rt { color: inherit; opacity: .85 }
+.racebar .rb.next { border: 2px solid #e8590c; box-shadow: 0 0 0 3px rgba(232, 89, 12, .18) } .racebar .rb.next .rt { color: #e8590c; font-weight: 800; opacity: 1 } .racebar .rb.next.on .rt { color: #ffb38a }
 .biashint { font-size: .85rem; border-left: 3px solid var(--warn); padding: 4px 10px; display: grid; gap: 6px }
 .biashint button { justify-self: start; padding: 6px 10px; font-size: .85rem }
 .blist { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .9rem }
@@ -1923,6 +1925,7 @@ details.others[open] { display: grid; gap: 10px }
     // スマホでコピーすると天候・馬場が付かないことがある（「1600m (ダート・右内)」で終わる）
     const dm = t.map(x => x.match(/(\d+)m\s*\((ダート|芝)・(右|左)(内|外)?\)(?:\s*(\S+?)・(\S+))?/)).find(Boolean);
     if (dm) { Object.assign(race, { distance: +dm[1], course: dm[2] + (dm[3] || "") + (dm[4] || "") }); if (dm[5]) Object.assign(race, { weather: dm[5], going: dm[6] }); }
+    { const pt = t.map(x => x.match(/発走時刻\s*(\d{1,2})[：:](\d{2})/)).find(Boolean); if (pt && !race.post_time) race.post_time = `${pt[1].padStart(2, "0")}:${pt[2]}`; } // 地方の発走時刻（レース一覧で次の発走を目立たせる）
     const cls = hi;
     if (cls >= 0 && t[cls + 1] && !/能力表|出馬表|発走時刻|^\d+m/.test(t[cls + 1])) race.class = t[cls + 1];
 
@@ -2497,11 +2500,20 @@ function twoCalc(id, d) {
     if (a.toshu && a.toshu.twoHorse) { bets = a.toshu.byType.flatMap(t => t.bets); tier = a.toshu.tier || null; } } catch (e) {}
   const o = { at: d.race, bets, tier }; twoCache.set(id, o); return o;
 }
+// 12/24 ユーザーの希望：競馬ブックのように、レース一覧に発走時刻を出し、次に発走するレースを目立たせる
+const nowHM = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);
+function postOf(d) { const r = d.race && d.race.race; if (r && r.post_time) return r.post_time; if (d._post !== undefined) return d._post;
+  let pt = null; for (const pg of d.pages || []) { const m = String(pg && pg.text || "").match(/発走時刻\s*(\d{1,2})[：:](\d{2})/); if (m) { pt = `${m[1].padStart(2, "0")}:${m[2]}`; break; } } d._post = pt; return pt; }
+setInterval(() => { try { if ($("#date").value === todayJST()) renderRaceBar(); } catch (e) {} }, 30000);
 function renderRaceBar() {
   const date = $("#date").value, cid = curId();
   const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => (b[1].hasResult ? 1 : 0) - (a[1].hasResult ? 1 : 0) || a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no); // 12/24 ユーザーの希望：結果を入れたレースを上にまとめる
   const multi = new Set(list.map(([, d]) => d.venue)).size > 1;
-  $("#racebar").innerHTML = `<span class="rb-l">${date.slice(5).replace("-", "/")}のレース</span>` + list.map(([id, d]) => {
+  const isToday = date === todayJST(), now = nowHM(), toMin = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+  const nextId = isToday ? (list.filter(([, d]) => !d.hasResult && postOf(d) && postOf(d) >= now).sort((a, b) => postOf(a[1]).localeCompare(postOf(b[1])))[0] || [null])[0] : null;
+  const deco = (id, d, html) => { const pt = postOf(d); if (!pt) return html; const nx = id === nextId, mn = nx ? toMin(pt) - toMin(now) : 0;
+    return html.replace('class="rb', `class="rb${nx ? " next" : ""}`).replace("<b>", `<i class="rt">${nx ? `次の発走 ${pt}${mn <= 60 ? `（あと${mn}分）` : ""}` : pt}</i><b>`); };
+  $("#racebar").innerHTML = `<span class="rb-l">${date.slice(5).replace("-", "/")}のレース</span>` + list.map(([id, d]) => deco(id, d, (() => {
     // 結果まで入ったレースは色分け：何か当たった＝緑、外れ・買わなかった＝グレー
     const p = d.pred || {}, P = d.race && d.race.payouts;
     // 2頭勝負の的中と払戻を出す（当たり＝緑）
@@ -2518,7 +2530,7 @@ function renderRaceBar() {
     const hit = axU != null ? !!(d.hasResult && axF && axF <= 3) : d.hasResult && P && [p.bets, p.lowBets, p.wideBets].some(bs => bs && bs.length && OiModel.settle(bs, P).ret > 0);
     const st = axU != null ? (d.hasResult ? (axF ? `◎${axF}着` : "結果") : p.two2 && !p.blind ? (p.verdict === "見送り" ? "見送り" : p.tier === "超勝負" || p.tier === "勝負" ? "勝負" : p.tier === "通常" || p.tier === "弱い通常" ? "通常" : `◎${axU}番`) : `◎${axU}番`) : d.hasResult ? (hit ? "的中" : p.bets && p.bets.length ? "不的中" : "結果") : !d.pred ? "オッズ待ち" : d.pred.verdict;
     return `<button type="button" class="rb${id === cid ? " on" : ""}${d.hasResult ? (hit ? " hit" : " done") : ""}" data-race="${esc(id)}" aria-pressed="${id === cid}"><b>${multi ? esc(d.venue) : ""}${d.no}R</b><small>${esc(st)}</small></button>`;
-  }).join("") + `<button type="button" class="rb new" data-race="">＋ 新しいレース</button>`;
+  })())).join("") + `<button type="button" class="rb new" data-race="">＋ 新しいレース</button>`;
 }
 function switchRace(id) {
   flushSave();
