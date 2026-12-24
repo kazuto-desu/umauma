@@ -457,6 +457,8 @@ table.tr { min-width: 520px }
 .paper .c-past { height: 100px; position: relative } .paper .c-past .fin { position: absolute; right: 4px; top: 2px; font-size: 22px; font-weight: 800 }
 .paper .c-past .fin.t { color: #c4161c } .paper .c-past .pc { font-family: var(--f-body); font-size: 10px; padding: 0 3px; border-radius: 3px; color: #fff } .paper .c-past .pc-S { background: #1d4fb8 } .paper .c-past .pc-H { background: #c4161c } .paper .c-past .pc-M { background: #6b6b6b } .paper .c-past .l1 { font-weight: 700 } .paper .c-past .s { font-size: 10.5px; color: #333 }
 .paper .c-cm { flex: 1; min-height: 92px; font-size: 10.5px; line-height: 1.45; overflow: visible; word-break: break-all } .paper .c-cm b { color: #c4161c }
+.paper .c-fin { height: 38px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; border-bottom: 2px solid #1d1d1d } .paper .c-fin small { font-size: 12px; margin-left: 1px } .paper .c-fin.t { color: #c4161c; background: #fff0c2 }
+.paper .lab .h-fin { height: 38px }
 .paper .lab .h-waku { height: 40px } .paper .lab .h-mark { height: 58px } .paper .lab .h-name { height: 150px } .paper .lab .h-info { height: 64px } .paper .lab .h-odds { height: 44px }
 .paper .lab .h-tr { height: 74px } .paper .lab .h-tk { height: 110px } .paper .lab .h-past { height: 100px } .paper .lab .h-cm { flex: 1; min-height: 92px }
 .paperhead { font-family: "Shippori Mincho", serif; border: 2px solid #1d1d1d; border-bottom: 0; background: #fbf7ec; color: #1d1d1d; padding: 8px 10px; margin-top: 8px }
@@ -2498,7 +2500,7 @@ function twoCalc(id, d) {
 }
 function renderRaceBar() {
   const date = $("#date").value, cid = curId();
-  const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no);
+  const list = [...docs.entries()].filter(([, d]) => d.date === date).sort((a, b) => (b[1].hasResult ? 1 : 0) - (a[1].hasResult ? 1 : 0) || a[1].venue.localeCompare(b[1].venue) || a[1].no - b[1].no); // 12/24 ユーザーの希望：結果を入れたレースを上にまとめる
   const multi = new Set(list.map(([, d]) => d.venue)).size > 1;
   $("#racebar").innerHTML = `<span class="rb-l">${date.slice(5).replace("-", "/")}のレース</span>` + list.map(([id, d]) => {
     // 結果まで入ったレースは色分け：何か当たった＝緑、外れ・買わなかった＝グレー
@@ -2636,6 +2638,7 @@ function renderPaper(a, order) {
   const rk = rating(hs, r), sortedOdds = a.rows.slice().sort((p, q) => p.h.odds - q.h.odds), popOf = x => sortedOdds.indexOf(x) + 1;
   const C = u => String.fromCharCode(0x2460 + u - 1);
   const NY = nigeYoso(hs, r);
+  const FIN = hs.some(h => h.result && (h.result.finish || h.result.stop)); // 12/24 ユーザーの希望：結果を入れたら新聞に着順を出す
   const cols = hs.slice().sort((p, q) => p.umaban - q.umaban).map(h => {
     const x = byU.get(h.umaban) || { mark: "", reasons: [] }, sc = h.stable_comment || {}, T = OiModel.traits(h, r), g = rk[h.umaban];
     const L = (h.last3 || []).filter(q => q && q.venue !== "調教試験").slice(-3).reverse();
@@ -2647,6 +2650,7 @@ function renderPaper(a, order) {
     const mk = x.mark || "", tk = x.kuzure ? "崩れる" : x.kuru || "", pop = x.h ? popOf(x) : "";
     return `<div class="col${tk === "崩れる" || x.toshu === "消し" ? " cut" : mk === "◎" || mk === "注" || mk === "☆" || two ? " pick" : ""}">
       <div class="cell c-waku" style="background:var(--w${h.waku || 1});color:var(--w${h.waku || 1}t)">${h.umaban}</div>
+      ${FIN ? `<div class="cell c-fin${h.result && h.result.finish <= 3 ? " t" : ""}">${h.result ? (h.result.finish ? h.result.finish + "<small>着</small>" : esc(h.result.stop || "")) : ""}</div>` : ""}
       <div class="cell c-mark"><div class="big${mk === "✕" ? " x" : ""}">${two ? "" : "&nbsp;"}${two ? `<span class="two ${two === "軸" ? "ax" : two === "穴A" ? "aa" : "an"}">${two}</span>` : ""}</div><div class="sub">${h.paperMarks ? "本紙" + esc(h.paperMarks.join("")) : ""}${sc.mark ? " 厩" + esc(sc.mark) : ""}</div></div>
       <div class="cell c-name"><div class="v2">${esc(h.sire || "")}</div><div class="v">${esc(h.name)}</div></div>
       <div class="cell c-info">${esc(h.sex_age || "")} ${h.weight || ""}<br><b>${esc(h.jockey || "")}</b>${h.apprentice ? esc(h.apprentice) : ""}<br><span style="font-size:10.5px">${esc(h.trainer || "")}${h.bw_diff_input != null ? ` ${h.bw_diff_input > 0 ? "+" : ""}${h.bw_diff_input}kg` : ""}</span></div>
@@ -2656,7 +2660,7 @@ function renderPaper(a, order) {
       ${past}
       <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text.length > 70 ? sc.text.slice(0, 70) + "…" : sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point.length > 60 ? h.point.slice(0, 60) + "…" : h.point)}` : ""}</div>
     </div>`; }).join("");
-  const lab = `<div class="lab"><div class="h-waku">馬番</div><div class="h-mark">印</div><div class="h-name">馬名</div><div class="h-info">騎手</div><div class="h-odds">単勝</div><div class="h-tk">取捨</div><div class="h-tr">特性</div><div class="h-past">前走</div><div class="h-past">二走前</div><div class="h-past">三走前</div><div class="h-cm">調教・厩舎</div></div>`;
+  const lab = `<div class="lab"><div class="h-waku">馬番</div>${FIN ? `<div class="h-fin">着順</div>` : ""}<div class="h-mark">印</div><div class="h-name">馬名</div><div class="h-info">騎手</div><div class="h-odds">単勝</div><div class="h-tk">取捨</div><div class="h-tr">特性</div><div class="h-past">前走</div><div class="h-past">二走前</div><div class="h-past">三走前</div><div class="h-cm">調教・厩舎</div></div>`;
   $("#paper").innerHTML = lab + cols; fitPaper();
   let ph = document.getElementById("paperhead"); if (!ph) { ph = document.createElement("div"); ph.id = "paperhead"; ph.className = "paperhead"; $("#paperwrap").before(ph); }
   ph.innerHTML = `<div class="t">${esc(r.venue || "")} ${r.no ?? "?"}R　${esc(r.name || "")} ${esc(r.class || "")}　${r.distance ?? ""}m ${esc(r.course || "")}</div>` +
