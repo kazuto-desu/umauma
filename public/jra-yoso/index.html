@@ -1603,9 +1603,9 @@ details.others[open] { display: grid; gap: 10px }
           [live.some(r => r.senkoVRank && r.senkoVRank <= 3 && r.popRank0 >= 6), "先行力1〜3位に6番人気以下"],
           [dist >= 1800, "1800m以上"],
           [D3.some(r => r.popRank0 >= 4) && rno >= 4, "独自評価の上位3頭に人気薄（4R以降）"]].filter(x => x[0]).map(x => x[1]);
-        toshu.areS = { n: S.length, signs: S };
+        toshu.areS = { n: S.length, signs: S, katSkip: kv >= (cfg.areKatMax ?? 0.55) }; // 12/24 ユーザーの判断：硬め確率55%以上は荒れサインの買い目を出さない（記録で32R 6,400円→0円）
         const A = toshu.partners && toshu.partners[0];
-        if (S.length >= (cfg.areMin ?? 3) && A) {
+        if (S.length >= (cfg.areMin ?? 3) && A && !toshu.areS.katSkip) {
           const D = live.filter(r => r.dokRank && r !== A).sort((x, y) => x.dokRank - y.dokRank).slice(0, 2);
           const ab = { type: "馬連", note: `荒れサイン${S.length}つ：穴→独自評価の上位2頭`, bets: D.map(x => ({ type: "馬連", combo: [A.h.umaban, x.h.umaban].sort((a, b) => a - b).join("-"), amt: 100 })) };
           if (ab.bets.length) { toshu.byType = [...(toshu.byType || []), ab]; toshu.bets = [...(toshu.bets || []), ...ab.bets.map(b => ({ ...b, note: `馬連：${ab.note}` }))];
@@ -3378,7 +3378,7 @@ function render() {
           ((a.toshu.zure || []).length ? `<div class="tv-ichi">ずれ馬 ${a.toshu.zure.map(z => nm(z.umaban) + fs(a.rows.find(y => y.h.umaban === z.umaban) || { h: {} })).join("・")}</div><div class="tv-sub">${a.toshu.zure.map(z => `${z.umaban}番 ${z.pop}番人気・独自評価${z.dok}位・単勝${z.odds}倍${z.fast ? "・<b>時計速い</b>" : ""}`).join("／")}（人気より独自評価が4つ以上上）</div>` : "") +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
           (a.toshu.tier ? `<div class="tv-sub">${a.toshu.distUp ? `通常レース（勝負から下げ）：穴が前走より距離延長（${a.toshu.distUp}）。勝負レースで穴が延長だと記録では回収55%` : a.toshu.tierUp ? "★勝負レース（通常から上げ）：軸が単勝1.9倍以下で、穴が7番人気以下（記録では回収216%）" : a.toshu.tier === "弱い通常" ? "通常レース（弱い）：軸が単勝3倍以上で、軸が崩れやすいので穴の複勝だけ500円（記録では今までの買い方32%→穴の複勝129%）" : a.toshu.tierDown ? `本来は${a.toshu.tierDown}レースだが、軸の単勝が2〜3倍なので1段下げ（記録では2〜3倍の軸は回収61%）` : a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収150%前後）" : "通常レース：穴の単勝が20〜50倍（記録では回収88%）"}</div>` : "") +
-          (a.toshu.areS ? `<div class="tv-ichi${a.toshu.areS.n >= 3 ? "" : " are0"}">荒れサイン ${a.toshu.areS.n}つ${a.toshu.areS.n >= 3 ? "<span class=\"tv-are\">荒れそう</span>" : ""}</div><div class="tv-sub">${a.toshu.areS.n ? esc(a.toshu.areS.signs.join("・")) : "サインなし"}${a.toshu.areS.n >= 3 ? "（3つ以上なので、穴→独自評価の上位2頭の馬連を100円ずつ）" : "（3つ以上で、穴→独自評価の上位2頭の馬連を買う）"}</div>` : "") +
+          (a.toshu.areS ? `<div class="tv-ichi${a.toshu.areS.n >= 3 ? "" : " are0"}">荒れサイン ${a.toshu.areS.n}つ${a.toshu.areS.n >= 3 ? "<span class=\"tv-are\">荒れそう</span>" : ""}</div><div class="tv-sub">${a.toshu.areS.n ? esc(a.toshu.areS.signs.join("・")) : "サインなし"}${a.toshu.areS.n >= 3 && a.toshu.areS.katSkip ? "（3つ以上だが、硬め確率が55%以上なので買わない）" : a.toshu.areS.n >= 3 ? "（3つ以上なので、穴→独自評価の上位2頭の馬連を100円ずつ）" : "（3つ以上で、穴→独自評価の上位2頭の馬連を買う）"}</div>` : "") +
           (a.toshu.skipWhy ? `<div class="tv-hits0">${v === "ずれ馬" || v === "荒れサイン" ? "軸－穴は見送り" : "見送り"}：${esc(a.toshu.skipWhy)}</div>` : "") +
           ((a.toshu.refByType || []).length ? `<div class="tv-lb ref">参考（買わない）</div><div class="tv-types ref">${a.toshu.refByType.map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` : "");
       } else bet = "";
