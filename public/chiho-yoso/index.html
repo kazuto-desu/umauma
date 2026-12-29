@@ -1597,7 +1597,7 @@ details.others[open] { display: grid; gap: 10px }
         const f1 = live.find(r => r.popRank0 === 1), D3 = live.filter(r => r.dokRank).sort((x, y) => x.dokRank - y.dokRank).slice(0, 3), rno = +(race.race && race.race.no) || 0, dist = +(race.race && race.race.distance) || 0;
         const S = [
           [f1 && f1.dokRank >= 4, "1番人気が独自評価4位以下"],
-          [(toshu.zure || []).length >= 2, "ずれ馬が2頭"],
+          [(toshu.zure || []).length >= 2, "人気より独自評価がかなり上の人気薄が2頭"],
           [live.length >= 14 || live.filter(r => r.h.odds < 10).length >= 6, live.length >= 14 ? "14頭以上" : "10倍未満が6頭以上"],
           [kv < 0.35, "硬め確率35%未満"],
           [live.some(r => r.senkoVRank && r.senkoVRank <= 3 && r.popRank0 >= 6), "先行力1〜3位に6番人気以下"],
@@ -2233,7 +2233,8 @@ const COURSE_TIPS = {
 // 12/29 ユーザーの判断：軸・穴の「来にくい印」を表示だけ（買い目は変えない）。作った期間（〜12/13）だけで選び（軸－穴馬連の回収70%未満・2着内が平均の85%未満）、確かめのレースでも見送ると123%→165%。でたらめに見送っても17%で同じくらいになるので、まだ表示だけ
 const BAD_MARKS = { ax: ["減量騎手", "前走人気薄で好走", "人気なのに格下に前に負けた"], an: ["前走人気薄で好走", "ハイを先行して好走", "スローで先行上位", "前回より時計が速い", "前走好走で時計も速い"] };
 const badHtml = (r, who) => { const L = BAD_MARKS[who].filter(f => r && r.multiX && r.multiX[f] > 0); return L.length ? `<div class="tv-sub tv-bad">⚠ 来にくい印：${L.map(esc).join("・")}（記録では${who === "ax" ? "軸" : "穴"}がこの印だと来にくい。表示だけ）</div>` : ""; };
-const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, areMin: 99, areTriMin: 4, anaVenue: {} },
+// 12/29 ユーザーの判断：ずれ馬の表示は混乱するので出さない（荒れサインの「人気より独自評価がかなり上の人気薄が2頭」には使う）
+const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, zureHide: true, areMin: 99, areTriMin: 4, anaVenue: {} },
   venues: ["大井", "船橋", "川崎", "浦和", "門別", "盛岡", "水沢", "金沢", "笠松", "名古屋", "園田", "姫路", "高知", "佐賀", "札幌", "函館", "福島", "新潟", "東京", "中山", "中京", "京都", "阪神", "小倉"] }, window.KEIBA_APP_CFG || {});
 // GitHub Pages では、地方版と中央版を行き来するリンクを出す
 if (/github\.io$/.test(location.hostname)) { const a = document.getElementById("appLink"); if (a) { a.hidden = false; a.href = APPC.kind === "jra" ? "../chiho-yoso/" : "../jra-yoso/"; a.textContent = APPC.kind === "jra" ? "地方競馬版へ →" : "中央競馬版へ →"; } }
@@ -3401,7 +3402,7 @@ function render() {
           (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（5番人気以下で独自評価が一番上）</div>${badHtml(tB, "an")}` :
             `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>${badHtml(tB, "an")}` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
-          ((a.toshu.zure || []).length ? `<div class="tv-ichi">ずれ馬 ${a.toshu.zure.map(z => nm(z.umaban) + fs(a.rows.find(y => y.h.umaban === z.umaban) || { h: {} })).join("・")}</div><div class="tv-sub">${a.toshu.zure.map(z => `${z.umaban}番 ${z.pop}番人気・独自評価${z.dok}位・単勝${z.odds}倍${z.fast ? "・<b>時計速い</b>" : ""}`).join("／")}（人気より独自評価が4つ以上上）</div>` : "") +
+          ((a.toshu.zure || []).length && !APPC.modelCfg.zureHide ? `<div class="tv-ichi">ずれ馬 ${a.toshu.zure.map(z => nm(z.umaban) + fs(a.rows.find(y => y.h.umaban === z.umaban) || { h: {} })).join("・")}</div><div class="tv-sub">${a.toshu.zure.map(z => `${z.umaban}番 ${z.pop}番人気・独自評価${z.dok}位・単勝${z.odds}倍${z.fast ? "・<b>時計速い</b>" : ""}`).join("／")}（人気より独自評価が4つ以上上）</div>` : "") +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
           (a.toshu.tier ? `<div class="tv-sub">${a.toshu.distUp ? `通常レース（勝負から下げ）：穴が前走より距離延長（${a.toshu.distUp}）。勝負レースで穴が延長だと記録では回収55%` : a.toshu.tierUp ? "★勝負レース（通常から上げ）：軸が単勝1.9倍以下で、穴が7番人気以下（記録では回収216%）" : a.toshu.tier === "弱い通常" ? "通常レース（弱い）：軸が単勝3倍以上で、軸が崩れやすいので穴の複勝だけ500円（記録では今までの買い方32%→穴の複勝129%）" : a.toshu.tierDown ? `本来は${a.toshu.tierDown}レースだが、軸の単勝が2〜3倍なので1段下げ（記録では2〜3倍の軸は回収61%）` : a.toshu.tier === "超勝負" ? "★★超勝負レース：穴の単勝が15倍未満で、穴が独自評価で全体の3位以内（記録では回収197%）" : a.toshu.tier === "勝負" ? "★勝負レース：穴の単勝が10〜20倍（記録では回収150%前後）" : "通常レース：穴の単勝が20〜50倍（記録では回収88%）"}</div>` : "") +
           (COURSE_TIPS[(r.venue || "") + (r.distance || "")] ? `<div class="tv-ichi are0">このコース（${esc(r.venue)}${r.distance}m）の傾向</div><div class="tv-sub">${COURSE_TIPS[(r.venue || "") + (r.distance || "")].map(esc).join("<br>")}<br>（記録から・表示だけ。買い目には入れない）</div>` : "") +
