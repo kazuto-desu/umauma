@@ -2232,7 +2232,8 @@ const COURSE_TIPS = {
 };
 // 12/29 ユーザーの判断：軸・穴の「来にくい印」を表示だけ（買い目は変えない）。作った期間（〜12/13）だけで選び（軸－穴馬連の回収70%未満・2着内が平均の85%未満）、確かめのレースでも見送ると123%→165%。でたらめに見送っても17%で同じくらいになるので、まだ表示だけ
 const BAD_MARKS = { ax: ["減量騎手", "前走人気薄で好走", "人気なのに格下に前に負けた"], an: ["前走人気薄で好走", "ハイを先行して好走", "スローで先行上位", "前回より時計が速い", "前走好走で時計も速い"] };
-const badHtml = (r, who) => { const L = BAD_MARKS[who].filter(f => r && r.multiX && r.multiX[f] > 0); return L.length ? `<div class="tv-sub tv-bad">⚠ 来にくい印：${L.map(esc).join("・")}（記録では${who === "ax" ? "軸" : "穴"}がこの印だと来にくい。表示だけ）</div>` : ""; };
+// 12/29 ユーザーの判断：12/14以降は効きがはっきりしないので、⚠の表示も出さない
+const badHtml = (r, who) => { if (APPC.modelCfg.badShow !== true) return ""; const L = BAD_MARKS[who].filter(f => r && r.multiX && r.multiX[f] > 0); return L.length ? `<div class="tv-sub tv-bad">⚠ 来にくい印：${L.map(esc).join("・")}（記録では${who === "ax" ? "軸" : "穴"}がこの印だと来にくい。表示だけ）</div>` : ""; };
 // 12/29 ユーザーの判断：ずれ馬の表示は混乱するので出さない（荒れサインの「人気より独自評価がかなり上の人気薄が2頭」には使う）
 const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, zureHide: true, areMin: 99, areTriMin: 4, anaVenue: {} },
   venues: ["大井", "船橋", "川崎", "浦和", "門別", "盛岡", "水沢", "金沢", "笠松", "名古屋", "園田", "姫路", "高知", "佐賀", "札幌", "函館", "福島", "新潟", "東京", "中山", "中京", "京都", "阪神", "小倉"] }, window.KEIBA_APP_CFG || {});
