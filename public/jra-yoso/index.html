@@ -503,6 +503,7 @@ details.others[open] { display: grid; gap: 10px }
 .racebar .rb.hit { background: #1f8a4c; color: #fff; border-color: #1f8a4c } .racebar .rb.hit small { color: #e6f5ec }
 .racebar .rb.done.on, .racebar .rb.hit.on { outline: 3px solid var(--ink); outline-offset: 1px }
 .racebar .rb.new { color: var(--blue); border-style: dashed }
+.tv-bad { color: #ffd43b; font-weight: 600 }
 .tv-are { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #ffd43b; color: #1d1d1d; font-size: .8em } .tv-ichi.are0 { font-size: .95em; opacity: .75 }
 .racebar .rb .rt { font-style: normal; font-size: .66rem; color: var(--muted); font-weight: 600 } .racebar .rb.on .rt, .racebar .rb.hit .rt { color: inherit; opacity: .85 }
 .racebar .rb.next { border: 2px solid #e8590c; box-shadow: 0 0 0 3px rgba(232, 89, 12, .18) } .racebar .rb.next .rt { color: #e8590c; font-weight: 800; opacity: 1 } .racebar .rb.next.on .rt { color: #ffb38a }
@@ -2221,6 +2222,9 @@ const COURSE_TIPS = {
   "川崎1600": ["人気薄（5番人気以下）は来にくい（0.79倍／0.81倍）"],
   "川崎2000": ["外枠（7・8枠）は来にくい（0.72倍／0.44倍）"],
 };
+// 12/29 ユーザーの判断：軸・穴の「来にくい印」を表示だけ（買い目は変えない）。作った期間（〜12/13）だけで選び（軸－穴馬連の回収70%未満・2着内が平均の85%未満）、確かめのレースでも見送ると123%→165%。でたらめに見送っても17%で同じくらいになるので、まだ表示だけ
+const BAD_MARKS = { ax: ["減量騎手", "前走人気薄で好走", "人気なのに格下に前に負けた"], an: ["前走人気薄で好走", "ハイを先行して好走", "スローで先行上位", "前回より時計が速い", "前走好走で時計も速い"] };
+const badHtml = (r, who) => { const L = BAD_MARKS[who].filter(f => r && r.multiX && r.multiX[f] > 0); return L.length ? `<div class="tv-sub tv-bad">⚠ 来にくい印：${L.map(esc).join("・")}（記録では${who === "ax" ? "軸" : "穴"}がこの印だと来にくい。表示だけ）</div>` : ""; };
 const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, areMin: 99, anaVenue: {} },
   venues: ["大井", "船橋", "川崎", "浦和", "門別", "盛岡", "水沢", "金沢", "笠松", "名古屋", "園田", "姫路", "高知", "佐賀", "札幌", "函館", "福島", "新潟", "東京", "中山", "中京", "京都", "阪神", "小倉"] }, window.KEIBA_APP_CFG || {});
 // GitHub Pages では、地方版と中央版を行き来するリンクを出す
@@ -3385,9 +3389,9 @@ function render() {
       const tA = a.toshu && a.toshu.twoHorse ? a.toshu.anchor : null, tB = tA ? (a.toshu.partners || [])[0] : null;
       if (tA && tB) {
         const tAa = anaAOf(a) || tB;
-        bet = `<div class="tv-ichi">軸 ${nm(tA.h.umaban)}${fs(tA)}</div><div class="tv-sub">${tA.popRank0 || "?"}番人気${od(tA)}${a.toshu.axSwap ? `（1番人気の${a.toshu.axSwap}番は調教・厩舎の話・過去走の評価が低いので、2・3番人気から）` : "（オッズ込みの評価1位）"}</div>` +
-          (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（5番人気以下で独自評価が一番上）</div>` :
-            `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>` +
+        bet = `<div class="tv-ichi">軸 ${nm(tA.h.umaban)}${fs(tA)}</div><div class="tv-sub">${tA.popRank0 || "?"}番人気${od(tA)}${a.toshu.axSwap ? `（1番人気の${a.toshu.axSwap}番は調教・厩舎の話・過去走の評価が低いので、2・3番人気から）` : "（オッズ込みの評価1位）"}</div>${badHtml(tA, "ax")}` +
+          (tAa === tB ? `<div class="tv-ichi">穴 ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（5番人気以下で独自評価が一番上）</div>${badHtml(tB, "an")}` :
+            `<div class="tv-ichi">穴B ${nm(tB.h.umaban)}${fs(tB)}</div><div class="tv-sub">${tB.popRank0 || "?"}番人気${od(tB)}（ワイド・馬連用：5番人気以下で独自評価が一番上）</div>${badHtml(tB, "an")}` +
             `<div class="tv-ichi">穴A ${nm(tAa.h.umaban)}${fs(tAa)}</div><div class="tv-sub">${tAa.popRank0 || "?"}番人気${od(tAa)}（単勝・馬単用：5番人気以下で1着の評価が一番上）</div>`) +
           ((a.toshu.zure || []).length ? `<div class="tv-ichi">ずれ馬 ${a.toshu.zure.map(z => nm(z.umaban) + fs(a.rows.find(y => y.h.umaban === z.umaban) || { h: {} })).join("・")}</div><div class="tv-sub">${a.toshu.zure.map(z => `${z.umaban}番 ${z.pop}番人気・独自評価${z.dok}位・単勝${z.odds}倍${z.fast ? "・<b>時計速い</b>" : ""}`).join("／")}（人気より独自評価が4つ以上上）</div>` : "") +
           `<div class="tv-types">${(a.toshu.byType || []).map(t => `<div class="tvt"><div><b>${t.type}</b> <span class="tv-sub">${t.note}・${t.bets.reduce((s, b) => s + (b.amt || 100), 0)}円</span></div><div class="tvt-tree">${betTree(t, tA.h.umaban, pays2)}</div></div>`).join("")}</div>` +
