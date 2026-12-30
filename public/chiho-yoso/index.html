@@ -1605,6 +1605,14 @@ details.others[open] { display: grid; gap: 10px }
           [D3.some(r => r.popRank0 >= 4) && rno >= 4, "独自評価の上位3頭に人気薄（4R以降）"]].filter(x => x[0]).map(x => x[1]);
         toshu.areS = { n: S.length, signs: S, katSkip: kv >= (cfg.areKatMax ?? 0.55), off: (cfg.areMin ?? 3) > 7 }; // 12/24 ユーザーの判断：硬め確率55%以上は荒れサインの買い目を出さない（記録で32R 6,400円→0円）
         const A = toshu.partners && toshu.partners[0];
+        // 12/30 ユーザーの判断：荒れサイン3つ以下なら、本線を馬連 軸－穴 → 馬単 軸→穴（100円のまま）。荒れ0〜3の873Rで 馬連87%（プラスの月2/7）→馬単114%（3/7、一番大きい当たりを除いても106%）。
+        // 荒れサインを2つ（0〜3／4以上）に分けて、1か月を抜いて選び抜いた月で買う先読みで、荒れ0〜3は7か月中5か月で馬単 軸→穴が選ばれた
+        const axU = toshu.anchor;
+        if (cfg.umatanMain && S.length < (cfg.areTriMin ?? 99) && axU && A) {
+          const toU = t => t.type === "馬連" && t.note === "軸－穴" ? { ...t, type: "馬単", note: "軸→穴", bets: t.bets.map(b => ({ type: "馬単", combo: `${axU.h.umaban}→${A.h.umaban}`, amt: b.amt })) } : t;
+          toshu.byType = (toshu.byType || []).map(toU);
+          toshu.bets = (toshu.bets || []).map(b => b.note === "馬連：軸－穴" ? { type: "馬単", combo: `${axU.h.umaban}→${A.h.umaban}`, amt: b.amt, note: "馬単：軸→穴" } : b);
+        }
         if (S.length >= (cfg.areMin ?? 3) && A && !toshu.areS.katSkip) {
           const D = live.filter(r => r.dokRank && r !== A).sort((x, y) => x.dokRank - y.dokRank).slice(0, 2);
           const ab = { type: "馬連", note: `荒れサイン${S.length}つ：穴→独自評価の上位2頭`, bets: D.map(x => ({ type: "馬連", combo: [A.h.umaban, x.h.umaban].sort((a, b) => a - b).join("-"), amt: 100 })) };
@@ -2258,7 +2266,7 @@ const BAD_MARKS = { ax: ["減量騎手", "前走人気薄で好走", "人気な�
 const badHtml = (r, who) => { if (APPC.modelCfg.badShow !== true) return ""; const L = BAD_MARKS[who].filter(f => r && r.multiX && r.multiX[f] > 0); return L.length ? `<div class="tv-sub tv-bad">⚠ 来にくい印：${L.map(esc).join("・")}（記録では${who === "ax" ? "軸" : "穴"}がこの印だと来にくい。表示だけ）</div>` : ""; };
 // 12/30 ユーザーの判断：本線の馬連（軸－穴）を300円→100円にする（946Rで当たり46回・オッズの見込み41回とほぼ同じで回収91%。負けを小さくして3連単の分を残す）
 // 12/29 ユーザーの判断：ずれ馬の表示は混乱するので出さない（荒れサインの「人気より独自評価がかなり上の人気薄が2頭」には使う）
-const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, zureHide: true, umarenAmt: 100, areMin: 99, areTriMin: 4, anaVenue: {}, tanNige: { 浦和: true } },
+const APPC = Object.assign({ kind: "chiho", defVenue: "大井", modelCfg: { favDokMax: 99, axLastMax: 99, axNoLast: false, tsuMinOdds: 0, distUpOff: true, weakOff: true, tierUpOff: true, axMidOff: true, tanAxMin: 99, katSkip: false, zureBuy: false, zureHide: true, umarenAmt: 100, umatanMain: true, areMin: 99, areTriMin: 4, anaVenue: {}, tanNige: { 浦和: true } },
   venues: ["大井", "船橋", "川崎", "浦和", "門別", "盛岡", "水沢", "金沢", "笠松", "名古屋", "園田", "姫路", "高知", "佐賀", "札幌", "函館", "福島", "新潟", "東京", "中山", "中京", "京都", "阪神", "小倉"] }, window.KEIBA_APP_CFG || {});
 // GitHub Pages では、地方版と中央版を行き来するリンクを出す
 if (/github\.io$/.test(location.hostname)) { const a = document.getElementById("appLink"); if (a) { a.hidden = false; a.href = APPC.kind === "jra" ? "../chiho-yoso/" : "../jra-yoso/"; a.textContent = APPC.kind === "jra" ? "地方競馬版へ →" : "中央競馬版へ →"; } }

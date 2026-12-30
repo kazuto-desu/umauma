@@ -1606,6 +1606,14 @@ details.others[open] { display: grid; gap: 10px }
           [D3.some(r => r.popRank0 >= 4) && rno >= 4, "独自評価の上位3頭に人気薄（4R以降）"]].filter(x => x[0]).map(x => x[1]);
         toshu.areS = { n: S.length, signs: S, katSkip: kv >= (cfg.areKatMax ?? 0.55), off: (cfg.areMin ?? 3) > 7 }; // 12/24 ユーザーの判断：硬め確率55%以上は荒れサインの買い目を出さない（記録で32R 6,400円→0円）
         const A = toshu.partners && toshu.partners[0];
+        // 12/30 ユーザーの判断：荒れサイン3つ以下なら、本線を馬連 軸－穴 → 馬単 軸→穴（100円のまま）。荒れ0〜3の873Rで 馬連87%（プラスの月2/7）→馬単114%（3/7、一番大きい当たりを除いても106%）。
+        // 荒れサインを2つ（0〜3／4以上）に分けて、1か月を抜いて選び抜いた月で買う先読みで、荒れ0〜3は7か月中5か月で馬単 軸→穴が選ばれた
+        const axU = toshu.anchor;
+        if (cfg.umatanMain && S.length < (cfg.areTriMin ?? 99) && axU && A) {
+          const toU = t => t.type === "馬連" && t.note === "軸－穴" ? { ...t, type: "馬単", note: "軸→穴", bets: t.bets.map(b => ({ type: "馬単", combo: `${axU.h.umaban}→${A.h.umaban}`, amt: b.amt })) } : t;
+          toshu.byType = (toshu.byType || []).map(toU);
+          toshu.bets = (toshu.bets || []).map(b => b.note === "馬連：軸－穴" ? { type: "馬単", combo: `${axU.h.umaban}→${A.h.umaban}`, amt: b.amt, note: "馬単：軸→穴" } : b);
+        }
         if (S.length >= (cfg.areMin ?? 3) && A && !toshu.areS.katSkip) {
           const D = live.filter(r => r.dokRank && r !== A).sort((x, y) => x.dokRank - y.dokRank).slice(0, 2);
           const ab = { type: "馬連", note: `荒れサイン${S.length}つ：穴→独自評価の上位2頭`, bets: D.map(x => ({ type: "馬連", combo: [A.h.umaban, x.h.umaban].sort((a, b) => a - b).join("-"), amt: 100 })) };
