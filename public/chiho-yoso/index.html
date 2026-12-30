@@ -1617,8 +1617,9 @@ details.others[open] { display: grid; gap: 10px }
         if (S.length >= (cfg.areTriMin ?? 99) && A) {
           const D3x = live.filter(r => r.dokRank && r !== A).sort((x, y) => x.dokRank - y.dokRank).slice(0, 3);
           // 12/30 ユーザーの判断：軸が独自評価の上位3頭に入っていない時は、軸も足して4頭（12点）にする（軸→穴の組み合わせが無いのはダメ。荒れ4以上231Rで当たり5→7回、12/14〜 190%→322%）
-          const axA = toshu.anchor, addAx = axA && axA !== A && !D3x.includes(axA); if (addAx) D3x.unshift(axA);
-          const tb = { type: "3連単", note: `荒れサイン${S.length}つ：穴を2着に固定（1・3着は独自評価の上位3頭${addAx ? "＋軸" : ""}）`, bets: D3x.flatMap(x => D3x.filter(y => y !== x).map(y => ({ type: "3連単", combo: [x.h.umaban, A.h.umaban, y.h.umaban].join("→"), amt: 100 }))) };
+          // 12/30 ユーザーの判断（点数が多い）：軸を足す時は独自評価2位を消して3頭のまま（6点）。軸なし66Rで当たり2回はそのまま
+          const axA = toshu.anchor, addAx = axA && axA !== A && !D3x.includes(axA); if (addAx) D3x.splice(1, 1, axA);
+          const tb = { type: "3連単", note: `荒れサイン${S.length}つ：穴を2着に固定（1・3着は${addAx ? "独自評価1位・3位＋軸" : "独自評価の上位3頭"}）`, bets: D3x.flatMap(x => D3x.filter(y => y !== x).map(y => ({ type: "3連単", combo: [x.h.umaban, A.h.umaban, y.h.umaban].join("→"), amt: 100 }))) };
           if (tb.bets.length >= 6) { toshu.areS.tri = true; toshu.areS.triN = tb.bets.length; toshu.byType = [...(toshu.byType || []), tb]; toshu.bets = [...(toshu.bets || []), ...tb.bets.map(b => ({ ...b, note: `3連単：${tb.note}` }))];
             if (toshu.verdict === "見送り") Object.assign(toshu, { verdict: "荒れサイン", reason: `荒れサイン${S.length}つ（${S.join("・")}）。本線は見送り（${toshu.reason}）` });
             else if (!/荒れサイン/.test(toshu.reason || "")) toshu.reason = `${toshu.reason}。荒れサイン${S.length}つ（${S.join("・")}）`; }
