@@ -581,19 +581,36 @@ const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.i
 const waku=(i,n)=>{if(n<=8)return i;const b=Math.floor(n/8),x=n%8;let k=0;for(let w=0;w<8;w++){k+=b+(w>=8-x?1:0);if(i<k)return w}return 7};
 const num=i=>S.H[i].u||i+1,wk=i=>S.H[i].w?S.H[i].w-1:waku(i,S.H.length),chip=i=>`<span class="num" style="background:${WC[wk(i)]};color:${WT[wk(i)]}">${num(i)}</span>`;
 const geo=()=>{const c=CO[S.v],loop=c.loop(S.d),L=c.L(S.d),run=90,s=L+run,C=loop/2-s;return{loop,L,run,s,C,r:C/Math.PI,left:c.left}};
+// 並びの予想：最初のコーナーの位置（-0.5＝先頭、0.5＝最後）を、脚質・枠・強さ・過去走の位置から見込む。重みは記録の「見込みと実際の差」から学ぶ
+// LW0＝記録がない時の重み。端末に記録があれば、これを出発点にして学び直す。h.q＝過去走の材料（読み取った馬だけ。脚質を手で変えたら消して、選んだ脚質を優先する）
+const LW0=[-0.148, -0.0686, 0.027, -0.0244, 0.0303, -0.0575, 0.062, 0.0089, 0.0042, -0.0176, 0.3286, -0.03, 0.0463, -0.0009, 0.0037, 0.1625, 0.0612],LWS={c:LW0,j:LW0},HM=[-0.28, -0.11, 0.065, 0.25],PK=65,HS=[-0.36, -0.16, 0.09, 0.31];
+// 強さは1か所で決める。h.b＝読み取った時の強さ（手で変えた分だけ、手入力と同じ強さで効かせる）
+const lq=(L,fore)=>{const f=L.filter(x=>x.first_corner),r=(v,x)=>Math.round((v-1)/Math.max(1,(x.field||11)-1)*1e3)/1e3,c=f.map(x=>r(x.first_corner,x)),l=f.map(x=>[(x.passing||[]).at(-1),x]).filter(x=>x[0]).map(x=>r(...x));return[c.length?Math.round(c.reduce((a,b)=>a+b)/c.length*1e3)/1e3:.5,c.length?c[0]:.5,c.length?Math.min(...c):.5,l.length?l[0]:.5,c.length,f.length&&f[0].dist||0,fore?1:0]};
+const lx=(H,d)=>{const n=H.length,nn=H.filter(h=>h.s===0).length;return H.map((h,i)=>{const q=h.q,g=i/Math.max(1,n-1)-.5,b=x=>x?1:0,e=b(h.s===0),z=b(h.s===3);return q&&[e,b(h.s===1),z,e*q[6],z*q[6],g,d<=1200?g:0,e*b(nn===1),e*b(nn>=4),h.a-3,q[0]-.5,q[1]-.5,q[2]-.5,q[3]-.5,b(!q[4]),q[4]>=3?q[0]-.5:0,q[5]?clamp((q[5]-d)/400,-1,1):0]})};
+const okq=h=>Array.isArray(h.q)&&h.q.length===7&&h.q.every(Number.isFinite);
+const wants=()=>{const w=LWS[CO[S.v].j?'j':'c'],v=lx(S.H.map(h=>okq(h)?h:{...h,q:null}),S.d).map(x=>x?x.reduce((a,b,i)=>a+b*w[i],0):null),k=v.filter(x=>x!=null),m=k.length?k.reduce((a,b)=>a+b)/k.length:0;return S.H.map((h,i)=>PK*((v[i]==null?(k.length?HM:HS)[h.s]:v[i]-m)+jkE(h)))};
+// 記録1レース分を足す → 重みを解く（p0＝出発点、l＝出発点へ寄せる強さ）
+const lnNew=()=>({n:0,A:LW0.map(()=>LW0.map(()=>0)),b:LW0.map(()=>0)});
+function lnAdd(d,o){const r=d.race;if(!d.hasResult||!r||!r.race)return;const q=fromRace({horses:r.horses,race:{...r.race,venue:d.venue||r.race.venue}});if(!q||q.sh)return;
+  const R0=new Map(r.horses.map(h=>[h.umaban,h.result||{}])),X=lx(q.H,q.d),z=[];q.H.forEach((h,i)=>{const t=R0.get(h.u)||{},p=(t.passing||[]).filter(x=>x);if(t.finish&&p.length)z.push([X[i],p[0]])});if(z.length<6)return;
+  const N=z.length,y=z.map(a=>(z.filter(b=>b[1]<a[1]).length+(z.filter(b=>b[1]===a[1]).length-1)/2)/(N-1)-.5),m=LW0.map((_,j)=>z.reduce((a,b)=>a+b[0][j],0)/N);o.n++;
+  z.forEach((a,k)=>{const x=a[0].map((v,j)=>v-m[j]);x.forEach((v,i)=>{if(v){o.b[i]+=v*y[k];x.forEach((u,j)=>o.A[i][j]+=v*u)}})})}
+function lnFit(o,p0,l){const n=p0.length,M=o.A.map((r,i)=>[...r.map((v,j)=>v+(i===j?l:0)),o.b[i]+l*p0[i]]);
+  for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[k][i]))k=j;[M[i],M[k]]=[M[k],M[i]];for(let j=0;j<n;j++)if(j!==i){const f=M[j][i]/M[i][i];if(f)for(let c=i;c<=n;c++)M[j][c]-=f*M[i][c]}}
+  return M.map((r,i)=>Math.round(r[n]/r[i]*1e4)/1e4)}
 const autoPace=()=>{const n=S.H.filter(h=>h.s===0).length,m=S.H.filter(h=>h.s===1).length;return clamp((n-1)*.5+(m-3)*.12,-1,1)};
 const paceV=()=>S.pace==='auto'?autoPace():S.pace,paceN=p=>p>.3?'ハイペース':p<-.3?'スローペース':'平均ペース';
 const zone=(rem,g)=>{const u=((rem%g.loop)+g.loop)%g.loop;return u<g.L?(rem<g.loop?'最後の直線':'スタンド前'):u<g.L+g.C?'3〜4コーナー':u<g.L+g.C+g.s?'向正面':u<g.L+2*g.C+g.s?'1〜2コーナー':'スタンド前'};
 // KK・KX は、記録の脚質別・枠順別の勝率に合うように決めた値（KX＝外枠の補正、逃げが1頭だけの時の補正）
-const KX=[.0164,0],DT=.25,INN=.25;
-const KK=[0,.0162,.0333,.0403],KP=[-.007,-.003,.004,.006];
+KX=[0.008,0],KF=[1.0,0.046],KA=[0.022,0.0211],DT=.25,INN=.25;
+const KP=[-.007,-.003,.004,.006];
 // スタートから最初のコーナーの入り口まで（m）。コーナーの途中から出るコースは短めに見る
 const firstC=(D,g)=>{const E=[g.L+g.C,g.L+2*g.C+g.s];let m=1e9;for(let n=0;n<4;n++)for(const e of E){const v=D-e-n*g.loop;if(v>0)m=Math.min(m,v)}return clamp(m,170,600)};
 function sim(seed,rec){
-  const q=rng(seed),nz=()=>(q()+q()+q()+q()-2)*1.73,g=geo(),D=S.d,n=S.H.length,p=paceV(),V=16.4+(turf()?.5:0)-(D-1200)*.0007,sp=Math.min(g.L+180,D*.45,620),ps=S.H.map(h=>[0,5,13,20][h.s]+jkE(h)*25),mn=Math.min(...ps);
+  const q=rng(seed),nz=()=>(q()+q()+q()+q()-2)*1.73,g=geo(),D=S.d,n=S.H.length,p=paceV(),V=16.4+(turf()?.5:0)-(D-1200)*.0007,sp=Math.min(g.L+180,D*.45,620),ps=wants(),mn=Math.min(...ps);
   const solo=S.H.filter(h=>h.s===0).length===1;
   const gate=Math.min(.9,10.5/Math.max(1,n-1)),GAP=4.3;
-  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(h.a-3)*.011+nz()*.012,w:ps[i]-mn+q()*4,k:.03+KK[h.s]+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
+  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(okq(h)?(h.a-3)*KA[0]+(h.a-(h.b||h.a))*KA[1]:(h.a-3)*KA[1])+nz()*KF[1],w:ps[i]-mn+q()*7,k:.03+KF[0]*(ps[i]-mn)/sp+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
   // 隊列：前に行きたい順に、内・中・外の3列へ詰めていく（同じ列の前後は4.8m以上。外ほど入りにくい）。最初のコーナーまでに組み終える
   const line=g.L>=D,fc=firstC(D,g),last=[-9,-9,-9];
   // want＝先頭からどれだけ後ろにいたいか、lane＝今の列（近い列に入りやすくする）
@@ -727,7 +744,7 @@ function over(c,W,H,P){
     c.fillStyle=ca;c.beginPath();c.ellipse(-L*.6,0,L*.36,L*.14,0,0,7);c.fill();c.beginPath();c.moveTo(-L*.36,-L*.09);c.lineTo(-L*.12+e,-L*.06);c.lineTo(e,-L*.035);c.lineTo(e,L*.035);c.lineTo(-L*.12+e,L*.06);c.lineTo(-L*.36,L*.09);c.fill();
     c.strokeStyle='#22120f';c.lineWidth=L*.045;c.beginPath();c.moveTo(-L*.4,0);c.lineTo(-L*.12+e,0);c.stroke();
     c.fillStyle=['#ff7352','#4ec3c9','#ffe08a','#b98cff','#7ed08c'][i%5];c.beginPath();c.ellipse(-L*.6,0,L*.15,L*.17,0,0,7);c.fill();c.restore();
-    const A=Math.atan2(n[1]-w[1],n[0]-w[0]),x=v[0]-Math.cos(A)*L*.52,y=v[1]-Math.sin(A)*L*.52,z=wk(i);c.fillStyle=WC[z];c.beginPath();c.arc(x,y,8,0,7);c.fill();c.strokeStyle='#28142f';c.lineWidth=1.5;c.stroke();c.fillStyle=WT[z];c.font='700 10px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(num(i),x,y+.5)})}
+    const A=Math.atan2(n[1]-w[1],n[0]-w[0]),x=v[0]-Math.cos(A)*L*.52,y=v[1]-Math.sin(A)*L*.52,z=wk(i);c.fillStyle=WC[z];c.beginPath();const cr=clamp(LW*k*.47,6.2,8);c.arc(x,y,cr,0,7);c.fill();c.strokeStyle='#28142f';c.lineWidth=1.5;c.stroke();c.fillStyle=WT[z];c.font=`700 ${cr<7?9:10}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(num(i),x,y+.5)})}
 // 番号の丸（直径16px）が重ならないように、内の馬から順に、必要な分だけ外へずらす。前後の位置は変えない
 let shown=null;
 // 番号が重ならないように横へずらすのは、スタート直後の密集の時だけ。隊列ができたら本当の位置で描く
@@ -780,7 +797,7 @@ function fromRace(p){
   const sc=H.map(h=>{const L=runs(h);return L.length?av(L.map(x=>-(x.finish===1?0:Math.min(3,x.margin==null?1.5:x.margin))/3-(x.finish-1)/big(x))):null}),ok=sc.filter(x=>x!=null),m=ok.length?av(ok):0,sd=ok.length?Math.sqrt(av(ok.map(x=>(x-m)**2)))||1:1;
   let guess=0,fore=0;const out=H.slice(0,18).map((h,i)=>{const g=['逃げ','好位','中位','後方'].indexOf(tk&&tk.group&&tk.group[h.umaban]),c=runs(h).filter(x=>x.first_corner).map(x=>(x.first_corner-1)/Math.max(1,(x.field||11)-1));let st=2;
     if(g>=0){st=g;fore++}else if(c.length){const v=av(c);st=v<.1?0:v<.38?1:v<.68?2:3}else guess++;
-    return{n:String(h.name).slice(0,18),s:st,a:sc[i]==null?3:clamp(Math.round(3+(sc[i]-m)/sd*1.1),1,5),u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10)}});
+    return{n:String(h.name).slice(0,18),s:st,a:sc[i]==null?3:clamp(Math.round(3+(sc[i]-m)/sd*1.1),1,5),u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10),b:sc[i]==null?3:clamp(Math.round(3+(sc[i]-m)/sd*1.1),1,5),q:lq(runs(h),g>=0)}});
   const tx=(r.surface||'')+(r.course||'');return{H:out,sh:/障/.test(tx+(r.name||'')),sf:/芝/.test(tx)?'芝':'ダ',io:/外/.test(r.course||'')?'外':/内/.test(r.course||'')?'内':'',v:r.venue,d:r.distance,pace:tk&&{S:-1,M:0,H:1}[tk.pace],guess,fore,no:r.no}}
 // ---- 画面 ----
 const mg=(a,b)=>{const l=(b-a)*16/2.4;return l<.12?'ハナ':l<.3?'アタマ':l<.45?'クビ':l<.65?'1/2馬身':l<.9?'3/4馬身':l>10?'大差':(Math.round(l*2)/2)+'馬身'};
@@ -806,7 +823,7 @@ function list(){
   $('add').disabled=S.H.length>=18;$('undo').disabled=!hist.length}
 const save=()=>{hist.push(JSON.stringify(S.H));if(hist.length>30)hist.shift()},say=t=>$('msg').textContent=t,all=()=>{conds();list();rerun()};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.h').dataset.i;
-  if(b.dataset.s){save();S.H[i].s=+b.dataset.s;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('undo').disabled=false;rerun()}
+  if(b.dataset.s){save();if(S.H[i].s!==+b.dataset.s)delete S.H[i].q;S.H[i].s=+b.dataset.s;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('undo').disabled=false;rerun()}
   else if(S.H.length<=2)say('2頭より少なくはできません。');else{save();say(`${S.H[i].n||i+1+'番'}を消しました。`);S.H.splice(i,1);list();rerun()}};
 $('list').onchange=e=>{const i=+e.target.closest('.h').dataset.i;save();if(e.target.id[0]==='j'){S.H[i].j=e.target.value.trim();e.target.nextElementSibling.textContent=jkT(S.H[i])}else if(e.target.tagName==='SELECT')S.H[i].a=+e.target.value;else S.H[i].n=e.target.value.trim()||`${num(i)}番の馬`;$('undo').disabled=false;rerun(true)};
 function near(){const d=CO[S.v].ds;if(!d.includes(S.d))S.d=d.reduce((a,b)=>Math.abs(b-S.d)<Math.abs(a-S.d)?b:a)}
@@ -845,18 +862,18 @@ function jkFit(rows){
 let recN=0;
 async function records(){
   if(!SITE)return;$('back').hidden=false;const id=++recN,note=t=>{if(id===recN)$('jknote').textContent=t};
-  try{const all=[],say=[],before=JSON.stringify(JKS);
+  try{const all=[],say=[],before=JSON.stringify([JKS,LWS]);
     for(const [k,nm,dbn] of SRC){const db=await odb(dbn);try{
       const ks=(await ask(db.transaction('docs').objectStore('docs').getAllKeys())).filter(x=>/^races\/\d{4}-\d\d-\d\d_[a-z0-9-]+_\d+$/.test(x));all.push(...ks.map(x=>({x,dbn,nm})));
       if(!ks.length){if(k==='j'||!Object.keys(JK).length)JKS[k]={};continue}
       const ck='tenkaiJK-'+k;let c=null;try{c=JSON.parse(localStorage.getItem(ck))}catch(e){}
-      if(!(c&&c.v===1&&Math.abs(ks.length-c.n)<30)){note('騎手の傾向を、記録から計算しています…');const rows=[];await new Promise((ok,ng)=>{const q=db.transaction('docs').objectStore('docs').openCursor(IDBKeyRange.bound('races/','races/\uffff'));q.onsuccess=()=>{const u=q.result;if(!u)return ok();try{u.value&&u.value.data&&jkRows(u.value.data,rows)}catch(e){}u.continue()};q.onerror=()=>ng(q.error)});c={v:1,n:ks.length,T:jkFit(rows)};try{localStorage.setItem(ck,JSON.stringify(c))}catch(e){}}
-      JKS[k]=c.T;const n=Object.keys(c.T).length;say.push(`${nm}${c.n}レース（${n?n+'人':'まだ足りません'}）`)}finally{db.close()}}
+      if(!(c&&c.v===2&&Array.isArray(c.W)&&c.W.length===LW0.length&&Math.abs(ks.length-c.n)<30)){note('騎手の傾向と隊列を、記録から学んでいます…');const rows=[],ln=lnNew();await new Promise((ok,ng)=>{const q=db.transaction('docs').objectStore('docs').openCursor(IDBKeyRange.bound('races/','races/\uffff'));q.onsuccess=()=>{const u=q.result;if(!u)return ok();try{u.value&&u.value.data&&jkRows(u.value.data,rows)}catch(e){}try{u.value&&u.value.data&&lnAdd(u.value.data,ln)}catch(e){}u.continue()};q.onerror=()=>ng(q.error)});c={v:2,n:ks.length,T:jkFit(rows),W:lnFit(ln,k==='j'?LWS.c:LW0,k==='j'?100:20)};try{localStorage.setItem(ck,JSON.stringify(c))}catch(e){}}
+      JKS[k]=c.T;LWS[k]=c.W;if(k==='c')LWS.j=c.W;const n=Object.keys(c.T).length;say.push(`${nm}${c.n}レース（${n?n+'人':'まだ足りません'}）`)}finally{db.close()}}
     if(id!==recN)return;
-    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。');
+    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。隊列の予想も、同じ記録の結果から学び直しています。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。');
     $('recbox').hidden=!all.length;const G={};for(const a of all){const [d,v,n]=a.x.slice(6).split('_');(G[d+' '+a.nm]||=[]).push([a.dbn+'|'+a.x,`${+d.slice(5,7)}/${+d.slice(8)} ${VN[v]||v} ${+n}R`])}
     $('rec').innerHTML='<option value="">選んでください</option>'+Object.keys(G).sort().slice(-60).reverse().map(g=>`<optgroup label="${esc(g)}">${G[g].sort((a,b)=>a[0]<b[0]?-1:1).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</optgroup>`).join('');
-    if(before!==JSON.stringify(JKS)&&!playing){list();if(S.H.some(h=>h.j))rerun(true)}
+    if(before!==JSON.stringify([JKS,LWS])&&!playing){list();if(S.H.some(h=>h.j||h.q))rerun(true)}
   }catch(e){note('この端末の記録を読めませんでした。貼り付けと手入力は使えます。')}}
 $('rec').onchange=async e=>{const [n,k]=e.target.value.split('|');if(!k)return;let q;try{const x=await odb(n),v=await ask(x.transaction('docs').objectStore('docs').get(k)),d=v&&v.data;x.close();q=d&&d.race&&fromRace({horses:d.race.horses,race:{...d.race.race,venue:d.venue||d.race.race.venue,no:d.no}})}catch(e){}q?take(q):$('rmsg').textContent='このレースは読み取れませんでした。'};
 // 予想ボードで記録を足して戻ってきた時に、一覧と傾向を新しくする
@@ -867,5 +884,5 @@ $('bulkgo').onclick=()=>{const H=$('bulk').value.split(/\n/).map(l=>l.trim()).fi
 function boot(d){let s=d&&d.S;if(!valid(s))try{s=JSON.parse(localStorage.getItem('tenkai1'))}catch(e){}if(valid(s))S=s;view=VW[S.view]?S.view:'course';views();all();if(d&&d.bulk)$('bulk').value=d.bulk;if(d&&d.page)$('page').value=d.page;T=R.end*.6;sync();draw();$('go').textContent='スタート';let first=true;const g=$('go').onclick;$('go').onclick=()=>{if(first&&$('go').textContent==='スタート')T=0;first=false;g()};
   records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
 const hot=window.claude?.hot;hot?.snapshot(()=>({S,bulk:$('bulk').value,page:$('page').value}));hot?.ready?hot.ready(boot):boot(hot?.data??{});
-window.__t={KX,KK,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
+window.__t={KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
 }</script></body></html>
