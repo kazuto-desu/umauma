@@ -584,35 +584,64 @@ const geo=()=>{const c=CO[S.v],loop=c.loop(S.d),L=c.L(S.d),run=90,s=L+run,C=loop
 const autoPace=()=>{const n=S.H.filter(h=>h.s===0).length,m=S.H.filter(h=>h.s===1).length;return clamp((n-1)*.5+(m-3)*.12,-1,1)};
 const paceV=()=>S.pace==='auto'?autoPace():S.pace,paceN=p=>p>.3?'ハイペース':p<-.3?'スローペース':'平均ペース';
 const zone=(rem,g)=>{const u=((rem%g.loop)+g.loop)%g.loop;return u<g.L?(rem<g.loop?'最後の直線':'スタンド前'):u<g.L+g.C?'3〜4コーナー':u<g.L+g.C+g.s?'向正面':u<g.L+2*g.C+g.s?'1〜2コーナー':'スタンド前'};
-const DT=.25;
+// KK・KX は、記録の脚質別・枠順別の勝率に合うように決めた値（KX＝外枠の補正、逃げが1頭だけの時の補正）
+const KX=[.0164,0],DT=.25,INN=.25;
+const KK=[0,.0162,.0333,.0403],KP=[-.007,-.003,.004,.006];
+// スタートから最初のコーナーの入り口まで（m）。コーナーの途中から出るコースは短めに見る
+const firstC=(D,g)=>{const E=[g.L+g.C,g.L+2*g.C+g.s];let m=1e9;for(let n=0;n<4;n++)for(const e of E){const v=D-e-n*g.loop;if(v>0)m=Math.min(m,v)}return clamp(m,170,600)};
 function sim(seed,rec){
   const q=rng(seed),nz=()=>(q()+q()+q()+q()-2)*1.73,g=geo(),D=S.d,n=S.H.length,p=paceV(),V=16.4+(turf()?.5:0)-(D-1200)*.0007,sp=Math.min(g.L+180,D*.45,620),ps=S.H.map(h=>[0,5,13,20][h.s]+jkE(h)*25),mn=Math.min(...ps);
-  const X=S.H.map((h,i)=>({i,d:0,l:i*Math.min(.9,10.5/Math.max(1,n-1)),v:0,a:1+(h.a-3)*.009+nz()*.012,w:ps[i]-mn+q()*3,k:.03+[0,.006,.016,.015][h.s]+(p-S.bias)*[-.012,-.005,.008,.01][h.s],go:q()*.35,f:0,c:[]}));
-  const F=[],fr=[];let t=0;
+  const solo=S.H.filter(h=>h.s===0).length===1;
+  const gate=Math.min(.9,10.5/Math.max(1,n-1)),GAP=4.3;
+  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(h.a-3)*.011+nz()*.012,w:ps[i]-mn+q()*4,k:.03+KK[h.s]+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
+  // 隊列：前に行きたい順に、内・中・外の3列へ詰めていく（同じ列の前後は4.8m以上。外ほど入りにくい）。最初のコーナーまでに組み終える
+  const line=g.L>=D,fc=firstC(D,g),last=[-9,-9,-9];
+  // want＝先頭からどれだけ後ろにいたいか、lane＝今の列（近い列に入りやすくする）
+  const slot=(want,lane)=>{last.fill(-9);X.slice().sort((a,b)=>want(a)-want(b)).forEach(x=>{let c=0,m=1e9;[0,1,2].forEach(j=>{const v=Math.max(want(x),last[j]+4.8)+[0,1,3.2][j]+(lane?Math.abs(x.l-j)*1.2:0);if(v<m){m=v;c=j}});x.gt=Math.max(want(x),last[c]+4.8);last[c]=x.gt;x.col=c});const g0=Math.min(...X.map(x=>x.gt));X.forEach(x=>x.gt-=g0)};
+  X.forEach(x=>x.l0=x.l);slot(x=>x.w);let re=0,hn=0,rt=0;const RE=[.55,.8,1,1.2,1.5];
+  const fr=[];let t=0;
   const marks=[g.L+g.C,g.L].map(m=>m<D-150?m:null),got=[0,0],pass=[];
   while(t<320){
     const O=X.slice().sort((a,b)=>b.d-a.d),lead=O[0].d;
+    // 並びが実際とずれてきたら、今の順番に合わせて組み直す
+    if(!line&&D-lead>sp&&(re<RE.length?lead>=fc*RE[re]:t>rt+3&&X.some(x=>x.l>2.3))){re++;rt=t;slot(x=>(lead-x.d)*.7+x.w*.3,true);X.forEach(x=>x.l0=x.l)}
     if(rec)fr.push(X.map(x=>[x.d,x.l]));
     marks.forEach((m,j)=>{if(m&&!got[j]&&lead>=D-m){got[j]=1;pass[j]=O.map(x=>x.i)}});
     if(X.every(x=>x.f&&t>x.f+(rec?2.5:0)))break;
     for(const x of O){
       const rem=D-x.d,z=zone(rem,g),cv=z.includes('コーナー');let v;
-      if(rem>sp)v=V*(1+p*.012)*(1+clamp((lead-x.w-x.d)*.012,-.035,.04));
+      const run=rem>sp,u=clamp(lead/fc,0,1),home=rem<=g.L+20,th=u<.5?Math.min(.8,gate*.95):.8;
+      if(run)v=V*(1+p*.012)*(1+clamp((lead-x.gt*Math.min(1,u*1.6)-x.d)*.025,-.14,.06));
       else v=V*x.a*(1+x.k-(rem<200?.03*(200-rem)/200:0));
       if(x.f)v=x.v*.985;
       v*=clamp((t-x.go+.6)/3,0,1);if(cv)v*=g.r/(g.r+x.l*.6);
-      let block=0,inn=x.l>.05;
-      for(const y of X){if(y===x)continue;const dd=y.d-x.d,dl=y.l-x.l;
-        if(dd>0&&dd<4.6&&Math.abs(dl)<.85&&t>1)block=y;
-        if(Math.abs(dd)<4.8&&dl<0&&dl>-1.45)inn=false;
-        if(Math.abs(dd)<4.4&&Math.abs(dl)<.85&&(dl<0||dl===0&&y.i<x.i))x.l+=.8*DT}
-      if(block){if(v>block.v)x.l+=1.3*DT;v=Math.min(v,block.v+.25)}else if(inn&&rem>sp)x.l-=.55*DT;
-      x.l=clamp(x.l,0,11);x.v=v;const o=x.d;x.d+=v*DT;
+      const near=lead-x.d<x.gt+14;// 予定の位置より大きくは下げない
+      if(run&&!line&&near&&u>=.5&&x.l>2.3)v=Math.min(v,V*.91);else if(run&&near&&x.give>t)v*=.96;
+      // gp＝同じ時刻にそろえた前後の差（動かし終えた馬と、まだの馬がいるため）
+      const gp=y=>(y.mv===t?y.d:y.d+y.v*DT)-(x.d+v*DT),free=nl=>!X.some(y=>y!==x&&Math.abs(gp(y))<GAP-.1&&Math.abs(y.l-nl)<.8&&Math.abs(y.l-nl)<Math.abs(y.l-x.l));
+      if(run&&!line){
+        // 自分の列へ寄る。横に馬がいたら待ち、後ろに入る馬なら少し下げる
+        const q=Math.min(1,u*1.3),e=q*q*(3-2*q),m=(u<1?1.3:2)*DT,nl=x.l+clamp((re?x.col:x.l0+(x.col-x.l0)*e)-x.l,-m,m);
+        if(free(nl))x.l=nl;else if(u>.3){
+          // 譲り合い：半馬身でも前にいる方が先に行き、後ろの方が下げる
+          const y=X.filter(y=>y!==x&&Math.abs(gp(y))<GAP&&Math.abs(y.l-nl)<.8).sort((a,b)=>Math.abs(gp(a))-Math.abs(gp(b)))[0];
+          if(y){if(gp(y)>-1||x.l>2.3&&u>.8){if(near)v=Math.min(v*.95,V*.92)}else{v*=1.015;y.give=t+.6}}}
+      }else if(!x.f&&t>1){
+        // 追い出してから：前が詰まったら外へ。4コーナーまでは3列目まで、直線は広がってよい
+        // 直線：前の馬から順に外へ広がる。空いた内を突く馬も一定数いる（騎手の内・外の癖は記録から分からないので、割合だけ）
+        if(home&&!line){
+          if(!x.hm){x.hm=1;const k=hn++;x.inn=k>1&&q()<INN;x.h0=x.inn?q()*.5:Math.max(x.l,k<5?.9+k*.95:1.5+q()*4.5)}
+          const r=clamp(x.h0-x.l,-1*DT,1*DT);if(Math.abs(r)>.01&&free(x.l+r))x.l+=r}
+        const cap=home||line?6.5:2,go=home&&!line&&x.l>.3?(x.inn?[-1.4,-.8,-.4,1.4,.8,.4]:[1.4,.8,.4,-.8,-.4]):[1.4,.8,.4];if(X.some(y=>y!==x&&y.d>x.d&&gp(y)<GAP+1.5&&Math.abs(y.l-x.l)<.8&&y.v<v)){const nl=go.map(r=>clamp(x.l+r*DT,0,Math.max(x.l,cap))).find(free);if(nl!=null){x.l=nl;if(x.hm)x.h0=nl}}}
+      x.l=clamp(x.l,0,11);const o=x.d;x.d+=v*DT;
+      // 同じ列の前の馬には、必ず1頭分あけてつく
+      if(t>1.5)for(const y of X)if(y!==x&&y.d>=o&&(y.d>o||y.i<x.i)&&Math.abs(y.l-x.l)<th&&y.d-x.d<GAP)x.d=Math.min(x.d,Math.max(o+v*DT*.8,y.d-GAP));
+      x.v=(x.d-o)/DT;x.mv=t;if(x.f)x.v=v;
       if(!x.f&&x.d>=D)x.f=t+DT*(D-o)/(x.d-o)
     }
     t+=DT}
   const ord=X.slice().sort((a,b)=>(a.f||999)-(b.f||999));
-  return{ord:ord.map(x=>x.i),tm:X.map(x=>x.f),fr,end:t,pass,g,n}
+  return{inn:X.map(x=>!!x.inn),ord:ord.map(x=>x.i),tm:X.map(x=>x.f),fr,end:t,pass,g,n}
 }
 // ---- 絵 ----
 const cv=$('scene'),mp=$('map'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -699,9 +728,10 @@ function over(c,W,H,P){
     const A=Math.atan2(n[1]-w[1],n[0]-w[0]),x=v[0]-Math.cos(A)*L*.52,y=v[1]-Math.sin(A)*L*.52,z=wk(i);c.fillStyle=WC[z];c.beginPath();c.arc(x,y,8,0,7);c.fill();c.strokeStyle='#28142f';c.lineWidth=1.5;c.stroke();c.fillStyle=WT[z];c.font='700 10px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(num(i),x,y+.5)})}
 // 番号の丸（直径16px）が重ならないように、内の馬から順に、必要な分だけ外へずらす。前後の位置は変えない
 let shown=null;
-function spread(W,H,P){let l=P.map(p=>p[1]);const id=P.map((_,i)=>i).sort((a,b)=>P[a][1]-P[b][1]||a-b);
+// 番号が重ならないように横へずらすのは、スタート直後の密集の時だけ。隊列ができたら本当の位置で描く
+function spread(W,H,P){const fade=1-clamp((Math.max(...P.map(p=>p[0]))/firstC(S.d,R.g)-.3)/.4,0,1);if(!fade)return P;let l=P.map(p=>p[1]);const id=P.map((_,i)=>i).sort((a,b)=>P[a][1]-P[b][1]||a-b);
   for(let e=0;e<4;e++){const k=topK(W,H,P.map((p,i)=>[p[0],l[i]]))[0],m=P.map(p=>p[1]);id.forEach((i,n)=>{for(let again=1,c=0;again&&c<20;c++){again=0;for(let q=0;q<n;q++){const j=id[q],dx=(P[i][0]-P[j][0])*k,nd=Math.abs(dx)<18?Math.sqrt(324-dx*dx)/k/LW:0;if(nd&&Math.abs(m[i]-m[j])<nd-1e-6){m[i]=m[j]+nd;again=1}}}});l=m}
-  if(playing&&shown&&shown.length===l.length&&Math.abs(T-shown.t)<1)l=l.map((v,i)=>shown[i]+(v-shown[i])*.3);shown=l;shown.t=T;return P.map((p,i)=>[p[0],l[i]])}
+  if(playing&&shown&&shown.length===l.length&&Math.abs(T-shown.t)<1)l=l.map((v,i)=>shown[i]+(v-shown[i])*.3);shown=l;shown.t=T;return P.map((p,i)=>[p[0],p[1]+(l[i]-p[1])*fade])}
 const VW={course,top:over,side};let view='course';
 function draw(){
   const [c,W,H]=fit(cv),P=view==='top'?spread(...fit(cv).slice(1),at(T)):at(T),D=S.d,g=R.g,ld=Math.max(...P.map(p=>p[0]));{const z=zoom(),ax=view==='side'?W*.84:W/2,y=(()=>{if(view==='top'){const [k,,cy]=topK(W,H,P);return topY(H,k,cy,P[R.ord[0]])}const s=clamp(W/9,40,64),t=H*.5+s*.3;return t+P[R.ord[0]][1]/Math.max(2.8,...P.map(p=>p[1]))*(H-16-t)})(),ay=view==='course'||z<1.001?H*.66:(y+(z-1)/.7*(H*(view==='top'?.5:.62)-y)-z*y)/(1-z);c.save();c.translate(ax,ay);c.scale(z,z);c.translate(-ax,-ay);VW[view](c,W,H,P);c.restore()}photo();
@@ -737,7 +767,7 @@ const mg=(a,b)=>{const l=(b-a)*16/2.4;return l<.12?'ハナ':l<.3?'アタマ':l<.
 function result(){
   const p=R.pass,rk=(j,i)=>p[j]?p[j].indexOf(i)+1:null;
   $('res').innerHTML=R.ord.map((i,k)=>`<li><span class="pl">${k+1}着</span>${chip(i)}<span class="nm">${esc(S.H[i].n)}<small>${SN[S.H[i].s]}${rk(1,i)?`・4コーナー${rk(1,i)}番手`:''}</small></span><span class="mg">${k?mg(R.tm[R.ord[k-1]],R.tm[i]):'1着'}</span></li>`).join('');
-  const w=R.ord[0],c=rk(1,w),n=R.n;$('story').textContent=`${paceN(paceV())}。${num(w)}番${S.H[w].n}が${!c?'勝ちました':c===1?'先頭のまま押し切りました':c<=Math.ceil(n/3)?`4コーナー${c}番手から抜け出しました`:`4コーナー${c}番手から差し切りました`}。`}
+  const w=R.ord[0],c=rk(1,w),n=R.n;$('story').textContent=`${paceN(paceV())}。${num(w)}番${S.H[w].n}が${!c?'勝ちました':c===1?'先頭のまま押し切りました':c<=Math.ceil(n/3)?`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}抜け出しました`:`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}差し切りました`}。`}
 let mcT=0,mcRun=0;
 function mc(){clearTimeout(mcT);const id=++mcRun;mcT=setTimeout(()=>{const n=S.H.length,w=Array(n).fill(0),t=Array(n).fill(0);let k=0;
   const go=()=>{if(id!==mcRun)return;const e=performance.now();while(k<200&&performance.now()-e<9){const o=sim(9001+k*77,false).ord;w[o[0]]++;o.slice(0,3).forEach(i=>t[i]++);k++}
@@ -817,5 +847,5 @@ $('bulkgo').onclick=()=>{const H=$('bulk').value.split(/\n/).map(l=>l.trim()).fi
 function boot(d){let s=d&&d.S;if(!valid(s))try{s=JSON.parse(localStorage.getItem('tenkai1'))}catch(e){}if(valid(s))S=s;view=VW[S.view]?S.view:'course';views();all();if(d&&d.bulk)$('bulk').value=d.bulk;if(d&&d.page)$('page').value=d.page;T=R.end*.6;draw();$('go').textContent='スタート';let first=true;const g=$('go').onclick;$('go').onclick=()=>{if(first&&$('go').textContent==='スタート')T=0;first=false;g()};
   records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
 const hot=window.claude?.hot;hot?.snapshot(()=>({S,bulk:$('bulk').value,page:$('page').value}));hot?.ready?hot.ready(boot):boot(hot?.data??{});
-window.__t={gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();draw()},get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;draw()},get S(){return S},set S(v){S=v;all()}};
+window.__t={KX,KK,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();draw()},get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;draw()},get S(){return S},set S(v){S=v;all()}};
 }</script></body></html>
