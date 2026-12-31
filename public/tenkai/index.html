@@ -591,7 +591,7 @@ const okq=h=>Array.isArray(h.q)&&h.q.length===7&&h.q.every(Number.isFinite);
 const wants=()=>{const w=LWS[CO[S.v].j?'j':'c'],v=lx(S.H.map(h=>okq(h)?h:{...h,q:null}),S.d).map(x=>x?x.reduce((a,b,i)=>a+b*w[i],0):null),k=v.filter(x=>x!=null),m=k.length?k.reduce((a,b)=>a+b)/k.length:0;return S.H.map((h,i)=>PK*((v[i]==null?(k.length?HM:HS)[h.s]:v[i]-m)+jkE(h)))};
 // 記録1レース分を足す → 重みを解く（p0＝出発点、l＝出発点へ寄せる強さ）
 const lnNew=()=>({n:0,A:LW0.map(()=>LW0.map(()=>0)),b:LW0.map(()=>0)});
-function lnAdd(d,o,M=RUN){const r=d.race;if(!d.hasResult||!r||!r.race)return;const mo=dn(String(d.date).slice(0,7)+'-01');if(o.mo!==mo||!o.set){o.mo=mo;o.rt=rate(M,mo);o.set=1}const q=fromRace({horses:r.horses,race:{...r.race,date:d.date,venue:d.venue||r.race.venue}},o.rt);if(!q||q.sh)return;
+function lnAdd(d,o,M=RUN){const r=d.race;if(!d.hasResult||!r||!r.race)return;const mo=dn(String(d.date).slice(0,7)+'-01');if(o.mo!==mo||!o.set){o.mo=mo;o.rt=rate(M,mo);o.set=1}const q=fromRace({horses:r.horses,race:{...r.race,date:d.date,venue:d.venue||r.race.venue}},o.rt,1);if(!q||q.sh)return;
   const R0=new Map(r.horses.map(h=>[h.umaban,h.result||{}])),X=lx(q.H,q.d),z=[];q.H.forEach((h,i)=>{const t=R0.get(h.u)||{},p=(t.passing||[]).filter(x=>x);if(t.finish&&p.length)z.push([X[i],p[0]])});if(z.length<6)return;
   const N=z.length,y=z.map(a=>(z.filter(b=>b[1]<a[1]).length+(z.filter(b=>b[1]===a[1]).length-1)/2)/(N-1)-.5),m=LW0.map((_,j)=>z.reduce((a,b)=>a+b[0][j],0)/N);o.n++;
   z.forEach((a,k)=>{const x=a[0].map((v,j)=>v-m[j]);x.forEach((v,i)=>{if(v){o.b[i]+=v*y[k];x.forEach((u,j)=>o.A[i][j]+=v*u)}})})}
@@ -602,7 +602,7 @@ const autoPace=()=>{const n=S.H.filter(h=>h.s===0).length,m=S.H.filter(h=>h.s===
 const paceV=()=>S.pace==='auto'?autoPace():S.pace,paceN=p=>p>.3?'ハイペース':p<-.3?'スローペース':'平均ペース';
 const zone=(rem,g)=>{const u=((rem%g.loop)+g.loop)%g.loop;return u<g.L?(rem<g.loop?'最後の直線':'スタンド前'):u<g.L+g.C?'3〜4コーナー':u<g.L+g.C+g.s?'向正面':u<g.L+2*g.C+g.s?'1〜2コーナー':'スタンド前'};
 // KK・KX は、記録の脚質別・枠順別の勝率に合うように決めた値（KX＝外枠の補正、逃げが1頭だけの時の補正）
-KX=[0.008,0],KF=[1.1,0.036],KA=[0.024,0.0211],DT=.25,INN=.25;
+KX=[0.008,0],KF=[1.0,0.046],KA=[0.022,0.0211],KC=[0.024],DT=.25,INN=.25;
 const KP=[-.007,-.003,.004,.006];
 // スタートから最初のコーナーの入り口まで（m）。コーナーの途中から出るコースは短めに見る
 const firstC=(D,g)=>{const E=[g.L+g.C,g.L+2*g.C+g.s];let m=1e9;for(let n=0;n<4;n++)for(const e of E){const v=D-e-n*g.loop;if(v>0)m=Math.min(m,v)}return clamp(m,170,600)};
@@ -610,7 +610,7 @@ function sim(seed,rec){
   const q=rng(seed),nz=()=>(q()+q()+q()+q()-2)*1.73,g=geo(),D=S.d,n=S.H.length,p=paceV(),V=16.4+(turf()?.5:0)-(D-1200)*.0007,sp=Math.min(g.L+180,D*.45,620),ps=wants(),mn=Math.min(...ps);
   const solo=S.H.filter(h=>h.s===0).length===1;
   const gate=Math.min(.9,10.5/Math.max(1,n-1)),GAP=4.3;
-  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(okq(h)?(h.a-3)*KA[0]+(h.a-(h.b||h.a))*KA[1]:(h.a-3)*KA[1])+nz()*KF[1],w:ps[i]-mn+q()*7,k:.03+KF[0]*(ps[i]-mn)/sp+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
+  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(okq(h)?(h.a-3)*KA[0]+(h.a-(h.b||h.a))*KA[1]:(h.a-3)*KA[1])+nz()*KF[1],w:ps[i]-mn+q()*7,k:.03+(h.c||0)*KC[0]+KF[0]*(ps[i]-mn)/sp+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
   // 隊列：前に行きたい順に、内・中・外の3列へ詰めていく（同じ列の前後は4.8m以上。外ほど入りにくい）。最初のコーナーまでに組み終える
   const line=g.L>=D,fc=firstC(D,g),last=[-9,-9,-9];
   // want＝先頭からどれだけ後ろにいたいか、lane＝今の列（近い列に入りやすくする）
@@ -800,14 +800,28 @@ const okr=h=>(h.last3||[]).filter(x=>x&&x.finish&&x.venue!=='調教試験'),rkey
 function prun(x,cd){const m=String(x.date||'').match(/(\d{1,2})\.(\d{1,2})$/);if(!m||cd==null)return null;const y=new Date(cd*864e5).getUTCFullYear(),f=y=>Math.floor(Date.UTC(y,m[1]-1,+m[2])/864e5);let d=f(y);if(d>=cd)d=f(y-1);if(x.margin==null||!x.time)return[d,null,0];const g=x.finish===1?0:Math.max(0,x.margin);return[d,rkey(d,x.venue,x.dist,x.time-g),-Math.min(3,g)]}
 // 走りの記録をためる：馬と日 → [わかった日, レース, 差]
 let RUN=new Map(),RA=null;
-function runAdd(M,d){const r=d.race;if(!r||!r.race)return;const cd=dn(d.date||r.race.date);if(cd==null)return;const put=(n,day,kn,k,y)=>{const i=n+'\t'+day,o=M.get(i);if(!o||kn<o[0])M.set(i,[kn,k,y])},H=(r.horses||[]).filter(h=>h.name&&!h.scratched);
-  for(const h of H)for(const x of okr(h)){const p=prun(x,cd);if(p&&p[1])put(h.name,p[0],cd,p[1],p[2])}
-  if(d.hasResult){const T=H.filter(h=>h.result&&h.result.finish).map(h=>[h.name,h.result.finish,tsec(h.result.time)]),w=T.find(t=>t[1]===1&&t[2]);if(w)for(const t of T)if(t[2])put(t[0],cd,cd+1,rkey(cd,d.venue||r.race.venue,r.race.distance,w[2]),-Math.min(3,Math.max(0,t[2]-w[2])))}}
+function runAdd(M,d){const r=d.race;if(!r||!r.race)return;const cd=dn(d.date||r.race.date);if(cd==null)return;const put=(n,day,kn,k,y)=>{const i=n+'\t'+day,o=M.get(i);if(!o||kn<o[0])M.set(i,[kn,k,y])},H=(r.horses||[]).filter(h=>h.name&&!h.scratched),G=M.G||(M.G=new Map()),pg=(n,day,kn,v,sf,m,a)=>{if(!(a>30&&a<60)||!m)return;const i=n+'\t'+day,o=G.get(i);if(!o||kn<o[0])G.set(i,[kn,gkey(day,v,sf),m,a])};
+  for(const h of H)for(const x of okr(h)){const p=prun(x,cd);if(p)pg(h.name,p[0],cd,x.venue,x.surface,x.dist,x.agari);if(p&&p[1])put(h.name,p[0],cd,p[1],p[2])}
+  if(d.hasResult){for(const h of H)if(h.result&&h.result.finish)pg(h.name,cd,cd+1,d.venue||r.race.venue,(r.race.surface||'')+(r.race.course||''),r.race.distance,h.result.last3f);const T=H.filter(h=>h.result&&h.result.finish).map(h=>[h.name,h.result.finish,tsec(h.result.time)]),w=T.find(t=>t[1]===1&&t[2]);if(w)for(const t of T)if(t[2])put(t[0],cd,cd+1,rkey(cd,d.venue||r.race.venue,r.race.distance,w[2]),-Math.min(3,Math.max(0,t[2]-w[2])))}}
+// 末脚：上がり3F（秒）。同じ日・同じ競馬場の馬と比べて馬場の分を引き、距離の分も引く。＋なら平均より速い
+const gkey=(d,v,sf)=>d+'|'+v+(/芝/.test(sf||'')?'芝':'');
+function kick(M,day){const L=[];for(const [i,v] of M.G||[]){const j=i.indexOf('\t'),d=+i.slice(j+1);if(v[0]<=day&&d<day)L.push([i.slice(0,j),v[1],v[2]/400-3.5,v[3],.5**((day-d)/180)])}
+  if(L.length<500)return null;const H=new Map(),K=new Map(),id=(m,k)=>{let x=m.get(k);if(x==null)m.set(k,x=m.size);return x},a=L.map(l=>id(H,l[0])),g=L.map(l=>id(K,l[1])),m=L.map(l=>l[3]).sort((x,y)=>x-y)[L.length>>1],t=new Float64Array(H.size),e=new Float64Array(K.size),A=new Float64Array(H.size).fill(1.5),B=new Float64Array(K.size).fill(1);let b=0,c=0;
+  L.forEach((l,i)=>{A[a[i]]+=l[4];B[g[i]]+=l[4]});const f=l=>b*l[2]+c*l[2]*l[2];
+  for(let n=0;n<25;n++){const x=new Float64Array(K.size),z=new Float64Array(H.size);L.forEach((l,i)=>x[g[i]]+=l[4]*clamp(l[3]-m-f(l)-t[a[i]],-5,5));for(let i=0;i<x.length;i++)e[i]=x[i]/B[i];
+    let p=1,q=0,r=1,u=0,v=0;L.forEach((l,i)=>{const y=clamp(l[3]-m-e[g[i]]-t[a[i]],-5,5),h=l[2],k=h*h,w=l[4];p+=w*h*h;q+=w*h*k;r+=w*k*k;u+=w*h*y;v+=w*k*y});const D=p*r-q*q;b=(r*u-q*v)/D;c=(p*v-q*u)/D;
+    L.forEach((l,i)=>z[a[i]]+=l[4]*clamp(l[3]-m-e[g[i]]-f(l),-3,3));for(let i=0;i<z.length;i++)t[i]=z[i]/A[i]}
+  return(h,cd)=>{if(H.has(h.name))return -t[H.get(h.name)];let u=0,n=0;for(const x of okr(h)){const p=prun(x,cd),k=p&&K.get(gkey(p[0],x.venue,x.surface));if(k==null||!(x.agari>30&&x.agari<60)||!x.dist)continue;const w=.5**((cd-p[0])/180);u+=w*clamp(x.agari-m-e[k]-f([0,0,x.dist/400-3.5]),-3,3);n+=w}return n?-u/(n+1.5):null}}
+// 記録がない端末では、このレースの馬の過去走どうしで比べる
+function kick0(H,sf){const T=/芝/.test(sf),ok=h=>okr(h).filter(x=>x.agari>30&&x.agari<60&&x.dist&&/芝/.test(x.surface||'')===T),P=H.flatMap(ok),n=P.length;if(n<8)return()=>null;const av=k=>P.reduce((t,x)=>t+x[k],0)/n,mx=av('dist'),my=av('agari'),xx=P.reduce((t,x)=>t+(x.dist-mx)**2,0),b=xx?P.reduce((t,x)=>t+(x.dist-mx)*(x.agari-my),0)/xx:0;
+  return h=>{const L=ok(h);return L.length?L.reduce((t,x)=>t+clamp(my+b*(x.dist-mx)-x.agari,-3,3),0)/(L.length+1.5):null}}
+// このレースの平均との差にする
+function kicks(H,cd,rt,sf){const f=rt&&rt.k()||kick0(H,sf),v=H.map(h=>f(h,cd)),L=v.filter(x=>x!=null),m=L.length?L.reduce((a,b)=>a+b,0)/L.length:0;return v.map(x=>x==null?0:Math.round((x-m)*1000)/1000)}
 // day の朝までにわかった走りだけで、馬の力と相手の強さを出す
 function rate(M,day){if(!M.size)return null;const H=new Map(),K=new Map(),a=[],b=[],y=[],w=[];for(const [i,v] of M){const j=i.indexOf('\t'),d=+i.slice(j+1);if(v[0]>day||d>=day)continue;const n=i.slice(0,j);if(!H.has(n))H.set(n,H.size);if(!K.has(v[1]))K.set(v[1],K.size);a.push(H.get(n));b.push(K.get(v[1]));y.push(v[2]);w.push(.5**((day-d)/180))}
   if(!a.length)return null;const N=a.length,t=new Float64Array(H.size),u=new Float64Array(K.size),A=new Float64Array(H.size).fill(1),B=new Float64Array(K.size).fill(.05);for(let i=0;i<N;i++){A[a[i]]+=w[i];B[b[i]]+=w[i]}
   for(let e=0;e<60;e++){const x=new Float64Array(K.size),z=new Float64Array(H.size);for(let i=0;i<N;i++)x[b[i]]+=w[i]*(y[i]-t[a[i]]);for(let i=0;i<x.length;i++)u[i]=x[i]/B[i];for(let i=0;i<N;i++)z[a[i]]+=w[i]*(y[i]-u[b[i]]);for(let i=0;i<z.length;i++)t[i]=z[i]/A[i]}
-  return{t:n=>H.has(n)?t[H.get(n)]:null,o:k=>K.has(k)?-u[K.get(k)]:null}}
+  let kk;return{k:()=>kk===undefined?kk=kick(M,day):kk,t:n=>H.has(n)?t[H.get(n)]:null,o:k=>K.has(k)?-u[K.get(k)]:null}}
 const rateAt=day=>{if(!RA||RA.M!==RUN||RA.day!==day)RA={M:RUN,day,r:rate(RUN,day)};return RA.r};
 // 出走馬どうしで比べて1〜5にする
 function power(H,cl,cd,rt){const av=a=>a.reduce((x,y)=>x+y,0)/a.length,W=rt?CW.r:CW.c;
@@ -815,13 +829,13 @@ function power(H,cl,cd,rt){const av=a=>a.reduce((x,y)=>x+y,0)/a.length,W=rt?CW.r
     return[L.length?av(L.map(x=>-(x.finish===1?0:Math.min(3,x.margin==null?1.5:x.margin))/3-(x.finish-1)/big(x))):null,l.length&&cl!=null?av(l)-cl:null,L.length?L.filter(x=>x.venue==='JRA').length/L.length:0,rt?rt.t(h.name):null,o.length?av(o):null]});
   const z=H.map(()=>0);W.forEach((w,j)=>{const v=F.map(f=>f[j]).filter(x=>x!=null);if(!v.length||!w)return;const m=av(v),sd=j?1:Math.sqrt(av(F.map(f=>f[0]==null?0:(f[0]-m)**2)))||1;F.forEach((f,i)=>{if(f[j]!=null)z[i]+=w*(f[j]-m)/sd})});
   const m=av(z),sd=Math.sqrt(av(z.map(x=>(x-m)**2)))||1;return z.map((x,i)=>F[i][0]==null&&F[i][3]==null?3:clamp(Math.round(3+(x-m)/sd*1.1),1,5))}
-function fromRace(p,rt){
+function fromRace(p,rt,learn){
   const r=p.race||{},tk=r.tenkai,av=a=>a.reduce((x,y)=>x+y,0)/a.length;
   const H=(p.horses||[]).filter(h=>!h.scratched&&h.name&&h.umaban).sort((a,b)=>a.umaban-b.umaban);if(H.length<2)return null;
-  const runs=okr,cd=dn(r.date)??Math.floor((Date.now()+324e5)/864e5),cl=lev(r.class)??lev(r.name),pw=power(H,cl,cd,rt===undefined?rateAt(cd):rt);
+  const runs=okr,cd=dn(r.date)??Math.floor((Date.now()+324e5)/864e5),cl=lev(r.class)??lev(r.name),rx=rt===undefined?rateAt(cd):rt,pw=power(H,cl,cd,rx),kc=learn?[]:kicks(H,cd,rx,(r.surface||'')+(r.course||''));
   let guess=0,fore=0;const out=H.slice(0,18).map((h,i)=>{const g=['逃げ','好位','中位','後方'].indexOf(tk&&tk.group&&tk.group[h.umaban]),c=runs(h).filter(x=>x.first_corner).map(x=>(x.first_corner-1)/Math.max(1,(x.field||11)-1));let st=2;
     if(g>=0){st=g;fore++}else if(c.length){const v=av(c);st=v<.1?0:v<.38?1:v<.68?2:3}else guess++;
-    return{n:String(h.name).slice(0,18),s:st,a:pw[i],u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10),b:pw[i],q:lq(runs(h),g>=0)}});
+    return{n:String(h.name).slice(0,18),s:st,a:pw[i],u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10),b:pw[i],...(kc[i]?{c:kc[i]}:{}),q:lq(runs(h),g>=0)}});
   const tx=(r.surface||'')+(r.course||'');return{H:out,sh:/障/.test(tx+(r.name||'')),sf:/芝/.test(tx)?'芝':'ダ',io:/外/.test(r.course||'')?'外':/内/.test(r.course||'')?'内':'',v:r.venue,d:r.distance,pace:tk&&{S:-1,M:0,H:1}[tk.pace],guess,fore,no:r.no}}
 // ---- 画面 ----
 const mg=(a,b)=>{const l=(b-a)*16/2.4;return l<.12?'ハナ':l<.3?'アタマ':l<.45?'クビ':l<.65?'1/2馬身':l<.9?'3/4馬身':l>10?'大差':(Math.round(l*2)/2)+'馬身'};
@@ -893,16 +907,16 @@ async function records(){
       const ks=(await ask(db.transaction('docs').objectStore('docs').getAllKeys())).filter(x=>/^races\/\d{4}-\d\d-\d\d_[a-z0-9-]+_\d+$/.test(x));all.push(...ks.map(x=>({x,dbn,nm})));sum+=ks.length;
       Q.push([k,nm,dbn,ks.length])}finally{db.close()}}
     let C=null;try{C=await ask(own.transaction('docs').objectStore('docs').get('learn'))}catch(e){}
-    if(sum&&!(C&&C.v===1&&C.n.length===Q.length&&C.n.every((x,i)=>Math.abs(x-Q[i][3])<30)&&C.W.c.length===LW0.length)){note('騎手の傾向・隊列・相手の強さを、記録から学んでいます…');
+    if(sum&&!(C&&C.v===2&&C.n.length===Q.length&&C.n.every((x,i)=>Math.abs(x-Q[i][3])<30)&&C.W.c.length===LW0.length)){note('騎手の傾向・隊列・相手の強さを、記録から学んでいます…');
       const M=new Map(),jr={c:[],j:[]},docs={c:[],j:[]};
       for(const [k,,dbn] of Q){const db=await odb(dbn);try{await new Promise((ok,ng)=>{const q=db.transaction('docs').objectStore('docs').openCursor(IDBKeyRange.bound('races/','races/\uffff'));q.onsuccess=()=>{const u=q.result;if(!u)return ok();const d=u.value&&u.value.data;if(d&&d.race){if(!d.date)d.date=String(u.key).slice(6,16);try{jkRows(d,jr[k])}catch(e){}try{runAdd(M,d)}catch(e){}if(d.hasResult&&d.race.race)docs[k].push({date:d.date,venue:d.venue,hasResult:true,race:{race:d.race.race,horses:(d.race.horses||[]).map(h=>({name:h.name,umaban:h.umaban,scratched:h.scratched,last3:h.last3,result:h.result&&{finish:h.result.finish,passing:h.result.passing}}))}})}u.continue()};q.onerror=()=>ng(q.error)})}finally{db.close()}}
       if(id!==recN)return;const W={};let p=LW0;for(const k of ['c','j']){await new Promise(r=>setTimeout(r));const o=lnNew();for(const d of docs[k])try{lnAdd(d,o,M)}catch(e){}p=W[k]=docs[k].length?lnFit(o,p,k==='j'?100:20):p}
-      C={v:1,n:Q.map(q=>q[3]),T:{c:jkFit(jr.c),j:jkFit(jr.j)},W,R:[...M]};try{await ask(own.transaction('docs','readwrite').objectStore('docs').put(C,'learn'))}catch(e){}}
-    if(id!==recN)return;if(sum){if(!RUN.size||RUN.src!==C.n.join()){RUN=new Map(C.R);RUN.src=C.n.join()}LWS.c=C.W.c;LWS.j=C.W.j}else{RUN=new Map();LWS.c=LWS.j=LW0}
+      C={v:2,n:Q.map(q=>q[3]),T:{c:jkFit(jr.c),j:jkFit(jr.j)},W,R:[...M],G:[...M.G||[]]};try{await ask(own.transaction('docs','readwrite').objectStore('docs').put(C,'learn'))}catch(e){}}
+    if(id!==recN)return;if(sum){if(!RUN.size||RUN.src!==C.n.join()){RUN=new Map(C.R);RUN.G=new Map(C.G);RUN.src=C.n.join()}LWS.c=C.W.c;LWS.j=C.W.j}else{RUN=new Map();LWS.c=LWS.j=LW0}
     for(const [k,nm,,n] of Q){if(!n){if(k==='j'||!Object.keys(JK).length)JKS[k]={};continue}JKS[k]=C.T[k];const m=Object.keys(C.T[k]).length;say.push(`${nm}${n}レース（${m?m+'人':'まだ足りません'}）`)}
     }finally{own.close()}
     if(id!==recN)return;
-    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。隊列の予想と、強さに入れる相手の強さも、同じ記録から出しています。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。');
+    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。隊列の予想と、強さに入れる相手の強さと、直線の末脚も、同じ記録から出しています。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。');
     $('recbox').hidden=!all.length;const G={};for(const a of all){const [d,v,n]=a.x.slice(6).split('_');(G[d+' '+a.nm]||=[]).push([a.dbn+'|'+a.x,`${+d.slice(5,7)}/${+d.slice(8)} ${VN[v]||v} ${+n}R`])}
     $('rec').innerHTML='<option value="">選んでください</option>'+Object.keys(G).sort().slice(-60).reverse().map(g=>`<optgroup label="${esc(g)}">${G[g].sort((a,b)=>a[0]<b[0]?-1:1).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</optgroup>`).join('');
     if(before!==JSON.stringify([JKS,LWS])&&!playing){list();if(S.H.some(h=>h.j||h.q))rerun(true)}
@@ -916,5 +930,5 @@ $('bulkgo').onclick=()=>{const H=$('bulk').value.split(/\n/).map(l=>l.trim()).fi
 function boot(d){let s=d&&d.S;if(!valid(s))try{s=JSON.parse(localStorage.getItem('tenkai1'))}catch(e){}if(valid(s))S=s;view=VW[S.view]?S.view:'course';views();all();if(d&&d.bulk)$('bulk').value=d.bulk;if(d&&d.page)$('page').value=d.page;T=R.end*.6;sync();draw();$('go').textContent='スタート';let first=true;const g=$('go').onclick;$('go').onclick=()=>{if(first&&$('go').textContent==='スタート')T=0;first=false;g()};
   records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
 const hot=window.claude?.hot;hot?.snapshot(()=>({S,bulk:$('bulk').value,page:$('page').value}));hot?.ready?hot.ready(boot):boot(hot?.data??{});
-window.__t={rng,rate,runAdd,get RUN(){return RUN},set RUN(v){RUN=v},KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
+window.__t={KC,kick,rng,rate,runAdd,get RUN(){return RUN},set RUN(v){RUN=v},KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
 }</script></body></html>
