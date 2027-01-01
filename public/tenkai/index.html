@@ -23,7 +23,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;pa
 #order{display:flex;gap:5px;overflow-x:auto;padding:10px 16px;background:#1d0d23;align-items:center;scrollbar-width:none}
 #order>span:first-child{flex:none;font-size:13px;color:var(--sub);margin-right:3px}
 .num{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:6px;font-size:14px;line-height:1}
-#play{display:grid;grid-template-columns:1fr auto auto;gap:8px;padding:12px 16px 4px}
+#play{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px 4px}
 button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 12px}
 button{cursor:pointer;font-weight:700}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -42,6 +42,8 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--sub)}label.f select{widt
 .h .two{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
 .h input,.h select{width:100%;font-size:16px}.h .x{padding:0;background:none;font-size:20px}
 .jk{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px;color:var(--sub)}.jk input{color:var(--ink)}
+.p{display:grid;grid-template-columns:28px minmax(0,1fr) 180px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.p .bn{font-size:14px}.p .seg button{font-size:17px}
+#pat small{display:block;font-size:12px;line-height:1.2;font-weight:500}#pat button{min-height:54px;line-height:1.3}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #res li,#mc li{display:grid;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 ol{list-style:none;margin:12px 0 0;padding:0}
@@ -60,21 +62,21 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 <header><h1>レース展開シミュレーター</h1><p id="cond"></p></header>
 <div id="stage"><canvas id="scene" role="img" aria-label="レースの画面"></canvas><canvas id="map" role="img" aria-label="コース全体での位置"></canvas><div id="phase"></div><div id="photo" hidden></div></div>
 <div id="order" aria-label="今の順番"></div>
-<div id="vw"><div class="seg" id="view"></div></div>
-<div id="play"><button id="go">スタート</button><button id="spd" aria-label="再生の速さ">4倍速</button><button id="again">別の結果</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="レースの位置"></div>
+<div id="vw"><div class="seg" id="view"></div><p class="sub" style="margin:10px 0 4px">馬場ごとの、一番ありそうな展開</p><div class="seg" id="pat"></div></div>
+<div id="play"><button id="go">スタート</button><button id="spd" aria-label="再生の速さ">4倍速</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="レースの位置"></div>
 <main>
-<section id="paste"><h2>出馬表から読み取る</h2><p class="sub">競馬ブックの出馬表のページを全部コピーして貼ると、競馬場・距離・馬名・騎手・脚質・強さが入ります。「馬体重」のページ（下に展開予想があります）も続けて貼ると、脚質とペースは展開予想を優先します。</p><label class="f" id="recbox" style="margin-top:10px" hidden>記録したレースから選ぶ（地方版・中央版）<select id="rec"></select></label><textarea id="page" aria-label="出馬表のページを貼る" placeholder="ここに貼り付け" style="min-height:84px;margin-top:10px"></textarea><div class="row"><button id="read">読み取る</button><button id="wipe">空にする</button></div><p id="rmsg" role="status" class="sub" style="margin-top:8px"></p></section>
+<section id="paste"><h2>出馬表から読み取る</h2><p class="sub">競馬ブックの出馬表のページを全部コピーして貼ると、競馬場・距離・馬名・騎手・脚質・強さが入ります。「馬体重」のページ（下に展開予想があります）も続けて貼ると、脚質とペースは展開予想を優先します。「調教」「厩舎の話」のページも続けて貼ると、その評価も使います。</p><label class="f" id="recbox" style="margin-top:10px" hidden>記録したレースから選ぶ（地方版・中央版）<select id="rec"></select></label><textarea id="page" aria-label="出馬表のページを貼る" placeholder="ここに貼り付け" style="min-height:84px;margin-top:10px"></textarea><div class="row"><button id="read">読み取る</button><button id="wipe">空にする</button></div><p id="rmsg" role="status" class="sub" style="margin-top:8px"></p></section>
 <section id="cset"><h2>レースの条件</h2><div class="grid">
 <label class="f">競馬場<select id="venue"></select></label><label class="f">距離<select id="dist"></select></label></div>
 <div id="sfbox" hidden><p class="sub" style="margin:12px 0 4px">コース</p><div class="seg" id="sf"></div></div><p class="sub" style="margin:12px 0 4px">ペース</p><div class="seg" id="pace"></div>
-<p class="sub" style="margin:12px 0 4px">馬場</p><div class="seg" id="bias"></div>
 <p class="sub" style="margin:12px 0 4px">騎手の傾向</p><div class="seg" id="jksw"></div><p class="sub" id="jknote" style="margin-top:6px"></p>
 <p class="sub" id="pnote" style="margin-top:10px"></p></section>
+<section id="pad"><h2>パドックの評価</h2><p class="sub">付けた馬だけ、強さに足し引きします。見ていない馬は「ー」のままにしてください。</p><div id="plist" style="margin-top:12px"></div><div class="row"><button id="pclr">全部「ー」に戻す</button></div></section>
 <section id="runners"><h2>出走馬</h2><p class="sub">最初の馬は見本です。脚質と強さを選ぶと、すぐ反映されます。</p><div id="list" style="margin-top:12px"></div>
 <div class="row"><button id="add">馬を足す</button><button id="rand">おまかせで作る</button><button id="undo" disabled>元に戻す</button></div><p id="msg" role="status"></p>
 <details><summary>まとめて入力する</summary><p class="sub" style="margin-bottom:8px">1行に1頭。「馬名 脚質 強さ」の順に書きます。脚質は逃・先・差・追、強さは1〜5です（省くと、差・3になります）。</p><textarea id="bulk" aria-label="まとめて入力"></textarea><div class="row"><button id="bulkgo">この内容にする</button></div></details></section>
-<section><h2>このレースの結果</h2><p id="story"></p><ol id="res"></ol></section>
-<section><h2>200回走らせると</h2><p class="sub">入れた設定だけで計算した割合です。実際の勝率ではないので、馬券の根拠にはなりません。</p><ol id="mc"></ol></section>
+<section><h2>このレースの結果</h2><p class="sub" id="patn" style="margin-bottom:8px"></p><p id="story"></p><ol id="res"></ol></section>
+<section><h2>200回走らせると</h2><p class="sub">選んでいる馬場での割合です。入れた設定だけで計算した割合です。実際の勝率ではないので、馬券の根拠にはなりません。</p><ol id="mc"></ol></section>
 </main>
 <script>// 出馬表の読み取り（地方競馬予想ボードと同じもの）
 (function (root) {
@@ -590,8 +592,8 @@ const LW0=[-0.1456, -0.0674, 0.0261, -0.0253, 0.0272, -0.057, 0.0626, 0.0108, 0.
 const lq=(L,fore)=>{const f=L.filter(x=>x.first_corner),r=(v,x)=>Math.round((v-1)/Math.max(1,(x.field||11)-1)*1e3)/1e3,c=f.map(x=>r(x.first_corner,x)),l=f.map(x=>[(x.passing||[]).at(-1),x]).filter(x=>x[0]).map(x=>r(...x));return[c.length?Math.round(c.reduce((a,b)=>a+b)/c.length*1e3)/1e3:.5,c.length?c[0]:.5,c.length?Math.min(...c):.5,l.length?l[0]:.5,c.length,f.length&&f[0].dist||0,fore?1:0]};
 const lx=(H,d)=>{const n=H.length,nn=H.filter(h=>h.s===0).length;return H.map((h,i)=>{const q=h.q,g=i/Math.max(1,n-1)-.5,b=x=>x?1:0,e=b(h.s===0),z=b(h.s===3);return q&&[e,b(h.s===1),z,e*q[6],z*q[6],g,d<=1200?g:0,e*b(nn===1),e*b(nn>=4),h.a-3,q[0]-.5,q[1]-.5,q[2]-.5,q[3]-.5,b(!q[4]),q[4]>=3?q[0]-.5:0,q[5]?clamp((q[5]-d)/400,-1,1):0]})};
 const okq=h=>Array.isArray(h.q)&&h.q.length===7&&h.q.every(Number.isFinite);
-// 読み取った強さは、差を15%縮めて使う（1〜5のままだと、強さの順どおりに決まりすぎる）。手で変えた分は縮めない
-const SK=[.85],sk=h=>{const b=h.b||h.a;return 3+(b-3)*SK[0]+h.a-b};
+// 読み取った強さは、差を30%縮めて使う（厩舎・調教も足すので、1〜5のままだと強さの順どおりに決まりすぎる）。手で変えた分は縮めない
+const SK=[.7],sk=h=>{const b=h.b||h.a;return 3+(b-3)*SK[0]+h.a-b};
 const wants=()=>{const w=LWS[CO[S.v].j?'j':'c'],v=lx(S.H.map(h=>okq(h)?{...h,a:sk(h)}:{...h,q:null}),S.d).map(x=>x?x.reduce((a,b,i)=>a+b*w[i],0):null),k=v.filter(x=>x!=null),m=k.length?k.reduce((a,b)=>a+b)/k.length:0;return S.H.map((h,i)=>PK*((v[i]==null?(k.length?HM:HS)[h.s]:v[i]-m)+jkE(h)))};
 // 記録1レース分を足す → 重みを解く（p0＝出発点、l＝出発点へ寄せる強さ）
 const lnNew=()=>({n:0,A:LW0.map(()=>LW0.map(()=>0)),b:LW0.map(()=>0)});
@@ -606,7 +608,7 @@ const autoPace=()=>{const n=S.H.filter(h=>h.s===0).length,m=S.H.filter(h=>h.s===
 const paceV=()=>S.pace==='auto'?autoPace():S.pace,paceN=p=>p>.3?'ハイペース':p<-.3?'スローペース':'平均ペース';
 const zone=(rem,g)=>{const u=((rem%g.loop)+g.loop)%g.loop;return u<g.L?(rem<g.loop?'最後の直線':'スタンド前'):u<g.L+g.C?'3〜4コーナー':u<g.L+g.C+g.s?'向正面':u<g.L+2*g.C+g.s?'1〜2コーナー':'スタンド前'};
 // KK・KX は、記録の脚質別・枠順別の勝率に合うように決めた値（KX＝外枠の補正、逃げが1頭だけの時の補正）
-KX=[0.008,0],KF=[1.0,0.046],KA=[0.022,0.0211],KC=[0.024],DT=.25,INN=.25;
+KX=[0.008,0],KF=[1.0,0.046],KA=[0.022,0.0211],KC=[0.024],KE=[0.05],PS=[0.25],DT=.25,INN=.25;
 const KP=[-.007,-.003,.004,.006];
 // 隊列を組み終える距離（m）＝最初のコーナーの入り口まで。すぐ曲がるコースは、曲がりながら280mまでに組む（横に広がりすぎないように）
 const firstC=(D,g)=>{const E=[g.L+g.C,g.L+2*g.C+g.s];let m=1e9;for(let n=0;n<4;n++)for(const e of E){const v=D-e-n*g.loop;if(v>0)m=Math.min(m,v)}return clamp(m,280,600)};
@@ -614,7 +616,7 @@ function sim(seed,rec){
   const q=rng(seed),nz=()=>(q()+q()+q()+q()-2)*1.73,g=geo(),D=S.d,n=S.H.length,p=paceV(),V=16.4+(turf()?.5:0)-(D-1200)*.0007,sp=Math.min(g.L+180,D*.45,620),ps=wants(),mn=Math.min(...ps);
   const solo=S.H.filter(h=>h.s===0).length===1;
   const gate=Math.min(.9,10.5/Math.max(1,n-1)),GAP=4.3;
-  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(okq(h)?(sk(h)-3)*KA[0]+(h.a-(h.b||h.a))*KA[1]:(h.a-3)*KA[1])+nz()*KF[1],w:ps[i]-mn+q()*7,k:.03+(h.c||0)*KC[0]+KF[0]*(ps[i]-mn)/sp+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
+  const X=S.H.map((h,i)=>({i,d:0,l:i*gate,v:0,a:1+(okq(h)?(sk(h)-3)*KA[0]+(h.a-(h.b||h.a))*KA[1]:(h.a-3)*KA[1])+((h.e||0)+(h.p||0)*PS[0])*KE[0]+nz()*KF[1],w:ps[i]-mn+q()*7,k:.03+(h.c||0)*KC[0]+KF[0]*(ps[i]-mn)/sp+(h.s===0&&solo?KX[1]:0)+KX[0]*(i/Math.max(1,n-1)-.5)+(p*(S.pace==='auto'?.2:1)-S.bias)*KP[h.s],go:q()*.35,f:0,c:[]}));
   // 隊列：前に行きたい順に、内・中・外の3列へ詰めていく（同じ列の前後は4.8m以上。外ほど入りにくい）。最初のコーナーまでに組み終える
   const line=g.L>=D,fc=firstC(D,g),last=[-9,-9,-9];
   // want＝先頭からどれだけ後ろにいたいか、lane＝今の列（近い列に入りやすくする）
@@ -790,7 +792,7 @@ function tick(n){if(!playing)return;const dt=Math.min(.1,(n-last)/1000),s=stops(
   else{const w=hit<s.length?s[hit]:1e9;let t=T+dt*(!still&&T>=w-1?Math.min(speed,.7):speed);if(T<w-1&&t>w-1)t=w-1;if(t>=w){t=w;frz=HOLD[hit++]}T=t}
   if(T>=R.end){T=R.end;stop()}draw();if(playing)requestAnimationFrame(tick)}
 function stop(){playing=false;$('go').textContent=T>=R.end-.01?'もう一度見る':'続きから'}
-function start(){if(T>=R.end-.01){T=0;sync()}playing=true;last=performance.now();$('go').textContent='止める';requestAnimationFrame(tick)}
+function start(){if(!TY[S.bias]&&T===0){want=true;$('go').textContent='計算中…';return}if(T>=R.end-.01){T=0;sync()}playing=true;last=performance.now();$('go').textContent='止める';requestAnimationFrame(tick)}
 // ---- 出馬表の読み取り ----
 // 脚質：展開予想があればそれ、なければ過去走の1コーナーの位置の平均。強さ：過去走の着差と着順を、このレースの中で比べて5段階（オッズは使わない）
 const readPage=t=>fromRace(OiParser.parse(unlink(t)));
@@ -833,13 +835,19 @@ function power(H,cl,cd,rt){const av=a=>a.reduce((x,y)=>x+y,0)/a.length,W=rt?CW.r
     return[L.length?av(L.map(x=>-(x.finish===1?0:Math.min(3,x.margin==null?1.5:x.margin))/3-(x.finish-1)/big(x))):null,l.length&&cl!=null?av(l)-cl:null,L.length?L.filter(x=>x.venue==='JRA').length/L.length:0,rt?rt.t(h.name):null,o.length?av(o):null]});
   const z=H.map(()=>0);W.forEach((w,j)=>{const v=F.map(f=>f[j]).filter(x=>x!=null);if(!v.length||!w)return;const m=av(v),sd=j?1:Math.sqrt(av(F.map(f=>f[0]==null?0:(f[0]-m)**2)))||1;F.forEach((f,i)=>{if(f[j]!=null)z[i]+=w*(f[j]-m)/sd})});
   const m=av(z),sd=Math.sqrt(av(z.map(x=>(x-m)**2)))||1;return z.map((x,i)=>F[i][0]==null&&F[i][3]==null?3:clamp(Math.round(3+(x-m)/sd*1.1),1,5))}
+// 厩舎の印と話・調教の評価と時計。強さ・末脚・位置で説明できない分を、2026年の記録から出した重み（着順への効き）で点にする。CM＝調教コースごとの3ハロンのふつうの時計
+const CE=[0.456, -0.385, 0.115, -0.101, 0.243, -0.171, 0.155, 0.119, -0.12],CM={"川崎調教場": 39.0, "船橋外": 38.2, "浦和調教場": 41.0, "美Ｗ": 38.0, "大井外": 38.6, "小林外": 38.3, "船橋内": 39.4, "西脇": 40.1, "園田": 39.6},CX={p:/いきなり(から|でも)|楽しみ|仕上がり(は|も|自体は)?(良好|順調|いい|上々)|好調|デキは(いい|維持|キープ)|通用|鉄砲|苦にしない|力を出せる|動ける態勢|調子(は|が|も)?(更に|さらに|一段と)?(上向|上昇|良化)|上向き|好勝負|追い切りは動いた|動きは(良|いい|上々|抜群)/,n:/割引|使ってから|叩いてから|ひと叩き(?!して|され|した)|どうかな|どうだろう|変わり身(まで|は(薄|案外|期待しづら)|となると)|アテに|半信半疑|重め|重い|気難し|気ムラ|ムラ|気の悪さ|まだ(?!(良くなる|上積み|伸びしろ|やれる|戦える|通用|好勝負|勝負に|走れ|いける|持ち込め))|完調(に|まで)は|本調子(に|で|まで)は|見劣り|イレ込み|怖がる|足りない|どこまで|緒戦はどうか|どう出るか|使いながら調子を上げる/,t:/絶好調|抜群|好時計|仕上がり良好|好調|上々|軽快|良化|スムーズ|キビキビ|確か|力強い|水準以上|動き良|上積み|気配良化|伸び良|外厩調整/,u:/ブランク|平凡|見劣る|力強さに欠け|伸び不満|伸び欠く|今ひと息|推進力欠く|ササる|モタれ|頭の高さ|もう一追い|良化度合遅く|デキ落ちなし|変わり身無|手応え十分/};
+function extra(H){const F=H.map(h=>{const c=h.stable_comment||{},x=c.text||'',t=h.training||'',a=CX.p.test(x),b=CX.n.test(x),d=CX.t.test(t),e=CX.u.test(t),g={};let w=null;
+    for(const o of h.workouts||[])if(!o.prev&&o.times&&o.times.length&&!/坂/.test(o.course))(g[o.course]||(g[o.course]=[])).push(o);
+    const k=Object.keys(g).sort((x,y)=>g[y].length-g[x].length)[0],l=o=>o.times[o.times.length-1];if(k)w=g[k].reduce((x,y)=>l(y)<l(x)?y:x);const v=w&&CM[k]&&l(w)>30&&l(w)<50?clamp(CM[k]-l(w),-3,3):0;
+    return[c.mark==='◎',c.mark==='△',a&&!b,b&&!a,d&&!e,e&&!d,h.trainingArrow==='↗',v,!!w&&/一杯|叩き/.test(w.strength||'')].reduce((z,y,i)=>z+y*CE[i],0)}),m=F.reduce((a,b)=>a+b,0)/F.length;return F.map(x=>Math.round((x-m)*1000)/1000)}
 function fromRace(p,rt,learn){
   const r=p.race||{},tk=r.tenkai,av=a=>a.reduce((x,y)=>x+y,0)/a.length;
   const H=(p.horses||[]).filter(h=>!h.scratched&&h.name&&h.umaban).sort((a,b)=>a.umaban-b.umaban);if(H.length<2)return null;
-  const runs=okr,cd=dn(r.date)??Math.floor((Date.now()+324e5)/864e5),cl=lev(r.class)??lev(r.name),rx=rt===undefined?rateAt(cd):rt,pw=power(H,cl,cd,rx),kc=learn?[]:kicks(H,cd,rx,(r.surface||'')+(r.course||''));
+  const runs=okr,cd=dn(r.date)??Math.floor((Date.now()+324e5)/864e5),cl=lev(r.class)??lev(r.name),rx=rt===undefined?rateAt(cd):rt,pw=power(H,cl,cd,rx),xt=learn?[]:extra(H),kc=learn?[]:kicks(H,cd,rx,(r.surface||'')+(r.course||''));
   let guess=0,fore=0;const out=H.slice(0,18).map((h,i)=>{const g=['逃げ','好位','中位','後方'].indexOf(tk&&tk.group&&tk.group[h.umaban]),c=runs(h).filter(x=>x.first_corner).map(x=>(x.first_corner-1)/Math.max(1,(x.field||11)-1));let st=2;
     if(g>=0){st=g;fore++}else if(c.length){const v=av(c);st=v<.1?0:v<.38?1:v<.68?2:3}else guess++;
-    return{n:String(h.name).slice(0,18),s:st,a:pw[i],u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10),b:pw[i],...(kc[i]?{c:kc[i]}:{}),q:lq(runs(h),g>=0)}});
+    return{n:String(h.name).slice(0,18),s:st,a:pw[i],u:h.umaban,...(h.waku?{w:h.waku}:{}),j:String(h.jockey||'').trim().slice(0,10),b:pw[i],...(kc[i]?{c:kc[i]}:{}),...(xt[i]?{e:xt[i]}:{}),q:lq(runs(h),g>=0)}});
   const tx=(r.surface||'')+(r.course||'');return{H:out,sh:/障/.test(tx+(r.name||'')),sf:/芝/.test(tx)?'芝':'ダ',io:/外/.test(r.course||'')?'外':/内/.test(r.course||'')?'内':'',v:r.venue,d:r.distance,pace:tk&&{S:-1,M:0,H:1}[tk.pace],guess,fore,no:r.no}}
 // ---- 画面 ----
 const mg=(a,b)=>{const l=(b-a)*16/2.4;return l<.12?'ハナ':l<.3?'アタマ':l<.45?'クビ':l<.65?'1/2馬身':l<.9?'3/4馬身':l>10?'大差':(Math.round(l*2)/2)+'馬身'};
@@ -847,31 +855,44 @@ function result(){
   const p=R.pass,rk=(j,i)=>p[j]?p[j].indexOf(i)+1:null;
   $('res').innerHTML=R.ord.map((i,k)=>`<li><span class="pl">${k+1}着</span>${chip(i)}<span class="nm">${esc(S.H[i].n)}<small>${SN[S.H[i].s]}${rk(1,i)?`・4コーナー${rk(1,i)}番手`:''}</small></span><span class="mg">${k?mg(R.tm[R.ord[k-1]],R.tm[i]):'1着'}</span></li>`).join('');
   const w=R.ord[0],c=rk(1,w),n=R.n;$('story').textContent=`${paceN(paceV())}。${num(w)}番${S.H[w].n}が${!c?'勝ちました':c===1?'先頭のまま押し切りました':c<=Math.ceil(n/3)?`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}抜け出しました`:`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}差し切りました`}。`}
-let mcT=0,mcRun=0;
-function mc(){clearTimeout(mcT);const id=++mcRun;mcT=setTimeout(()=>{const n=S.H.length,w=Array(n).fill(0),t=Array(n).fill(0);let k=0;
-  const go=()=>{if(id!==mcRun)return;const e=performance.now();while(k<200&&performance.now()-e<9){const o=sim(9001+k*77,false).ord;w[o[0]]++;o.slice(0,3).forEach(i=>t[i]++);k++}
-    if(k<200)return setTimeout(go,playing?12:0);
-    $('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map(i=>`<li>${chip(i)}<div><div class="bn">${esc(S.H[i].n)}（${SN[S.H[i].s]}）</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`).join('')};go()},250)}
+// 前残り・ふつう・差し届くを200回ずつ走らせ、それぞれ一番ありそうな展開を選ぶ：一番多く勝った馬が勝つ回のうち、全馬の順位が200回の平均に一番近い回
+let mcT=0,mcRun=0,TY={},want=false;const PT=[[1,'前残り'],[0,'ふつう'],[-1,'差し届く']],SD=k=>9001+k*77;
+function pick(O){const n=S.H.length,w=Array(n).fill(0),t=Array(n).fill(0),m=Array(n).fill(0);O.forEach(o=>{w[o[0]]++;o.forEach((i,j)=>{if(j<3)t[i]++;m[i]+=j/O.length})});
+  const a=w.map((_,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a])[0];let k=0,c=1e9;O.forEach((o,q)=>{if(o[0]!==a)return;const v=o.reduce((z,i,j)=>z+Math.abs(j-m[i])/(1+m[i]),0);if(v<c){c=v;k=q}});return{seed:SD(k),w,t,a}}
+function pats(){$('pat').innerHTML=PT.map(([v,t])=>`<button aria-pressed="${v===S.bias}">${t}<small>${TY[v]?`1着 ${num(TY[v].a)}番`:'計算中'}</small></button>`).join('');[...$('pat').children].forEach((b,i)=>b.onclick=()=>{S.bias=PT[i][0];rerun(false,true);start()})}
+// 選んだ馬場の展開を画面に出す
+function showP(){const y=TY[S.bias],{w,t}=y;$('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map(i=>`<li>${chip(i)}<div><div class="bn">${esc(S.H[i].n)}（${SN[S.H[i].s]}）</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`).join('');
+  $('patn').textContent=`${PT.find(p=>p[0]===S.bias)[1]}の時に、一番ありそうな展開です（200回のうち、${num(y.a)}番が${w[y.a]}回勝ちました）。`;
+  if(!playing&&S.seed!==y.seed){S.seed=y.seed;R=sim(S.seed,true);T=Math.min(T,R.end);sync();result();draw();store()}
+  if(want){want=false;start()}}
+function mc(){clearTimeout(mcT);const id=++mcRun;pats();if(TY[S.bias])showP();else $('patn').textContent='一番ありそうな展開を計算しています…';
+  mcT=setTimeout(()=>{const next=()=>{const b=[S.bias,0,1,-1].find(b=>!TY[b]);if(b==null)return;const O=[];
+    const go=()=>{if(id!==mcRun)return;const e=performance.now(),b0=S.bias;S.bias=b;while(O.length<200&&performance.now()-e<9)O.push(sim(SD(O.length),false).ord);S.bias=b0;
+      if(O.length<200)return setTimeout(go,playing?12:0);TY[b]=pick(O);pats();if(b===S.bias)showP();setTimeout(next,0)};go()};next()},TY[S.bias]?0:250)}
 const seg=(el,A,cur,fn)=>{el.innerHTML=A.map(([v,n])=>`<button aria-pressed="${v===cur}">${n}</button>`).join('');[...el.children].forEach((b,i)=>b.onclick=()=>fn(A[i][0]))};
-function rerun(keep){playing=false;frz=0;R=sim(S.seed,true);T=keep?Math.min(T,R.end):0;sync();$('go').textContent=keep&&T?'続きから':'スタート';
+function rerun(keep,pat){if(!pat)TY={};want=false;playing=false;frz=0;R=sim(S.seed,true);T=keep?Math.min(T,R.end):0;sync();$('go').textContent=keep&&T?'続きから':'スタート';
   $('cond').textContent=`${S.v} ${CO[S.v].j?(turf()?'芝':'ダ'):''}${S.d}m・${S.H.length}頭`;const a=autoPace(),g=geo();
   $('pnote').textContent=`${g.L===1000?'直線だけのコース。':`${g.left?'左':'右'}回り${turf()&&CO[S.v].out(S.d)?'（外回り）':''}・1周約${g.loop}m・直線約${g.L}m。`}${S.pace==='auto'?`逃げ・先行の数から、${paceN(a)}と見ています。`:''}`;
   result();draw();mc();store()}
 function conds(){
   $('venue').innerHTML=[['地方',0],['中央',1]].map(([n,j])=>`<optgroup label="${n}">${Object.keys(CO).filter(v=>!!CO[v].j===!!j).map(v=>`<option${v===S.v?' selected':''}>${v}</option>`).join('')}</optgroup>`).join('');$('sfbox').hidden=!CO[S.v].j;seg($('sf'),[['芝','芝'],['ダ','ダート']],S.sf||'ダ',v=>{S.sf=v;S.io='';near();conds();rerun()});$('dist').innerHTML=dists().map(d=>`<option value="${d}"${d===S.d?' selected':''}>${d}m</option>`).join('');
-  seg($('pace'),[['auto','自動'],[-1,'スロー'],[0,'平均'],[1,'ハイ']],S.pace,v=>{S.pace=v;conds();rerun()});seg($('jksw'),[[true,'使う'],[false,'使わない']],S.jk!==false,v=>{S.jk=v;conds();rerun()});seg($('bias'),[[1,'前が残る'],[0,'ふつう'],[-1,'差しが届く']],S.bias,v=>{S.bias=v;conds();rerun()})}
-function list(){
+  seg($('pace'),[['auto','自動'],[-1,'スロー'],[0,'平均'],[1,'ハイ']],S.pace,v=>{S.pace=v;conds();rerun()});seg($('jksw'),[[true,'使う'],[false,'使わない']],S.jk!==false,v=>{S.jk=v;conds();rerun()})}
+const PD=[[2,'◎'],[1,'○'],[0,'ー'],[-1,'△'],[-2,'×']];
+function plist(){$('plist').innerHTML=S.H.map((h,i)=>`<div class="p" data-i="${i}">${chip(i)}<span class="bn">${esc(h.n)}</span><div class="seg">${PD.map(([v,t])=>`<button data-p="${v}" aria-pressed="${v===(h.p||0)}" aria-label="${num(i)}番を${t}">${t}</button>`).join('')}</div></div>`).join('');$('pclr').disabled=!S.H.some(h=>h.p)}
+function list(){plist();
   $('list').innerHTML=S.H.map((h,i)=>`<div class="h" data-i="${i}">${chip(i)}<input id="n${i}" value="${esc(h.n)}" maxlength="18" aria-label="${num(i)}番の馬名"><button class="x" aria-label="${num(i)}番を消す">×</button><div class="two"><div class="seg">${ST.map((s,j)=>`<button data-s="${j}" aria-pressed="${j===h.s}" aria-label="${SN[j]}">${s}</button>`).join('')}</div><select id="a${i}" aria-label="${num(i)}番の強さ">${[5,4,3,2,1].map(a=>`<option value="${a}"${a===h.a?' selected':''}>強さ${a}</option>`).join('')}</select></div><div class="jk"><input id="j${i}" value="${esc(h.j||'')}" maxlength="10" placeholder="騎手（なくても可）" aria-label="${num(i)}番の騎手"><span>${esc(jkT(h))}</span></div></div>`).join('');
   $('add').disabled=S.H.length>=18;$('undo').disabled=!hist.length}
 const save=()=>{hist.push(JSON.stringify(S.H));if(hist.length>30)hist.shift()},say=t=>$('msg').textContent=t,all=()=>{conds();list();rerun()};
+$('plist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=S.H[+b.closest('.p').dataset.i];save();if(+b.dataset.p)h.p=+b.dataset.p;else delete h.p;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('undo').disabled=false;$('pclr').disabled=!S.H.some(h=>h.p);rerun(true)};
+$('pclr').onclick=()=>{save();S.H.forEach(h=>delete h.p);list();rerun(true)};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.h').dataset.i;
   if(b.dataset.s){save();if(S.H[i].s!==+b.dataset.s)delete S.H[i].q;S.H[i].s=+b.dataset.s;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('undo').disabled=false;rerun()}
   else if(S.H.length<=2)say('2頭より少なくはできません。');else{save();say(`${S.H[i].n||i+1+'番'}を消しました。`);S.H.splice(i,1);list();rerun()}};
-$('list').onchange=e=>{const i=+e.target.closest('.h').dataset.i;save();if(e.target.id[0]==='j'){S.H[i].j=e.target.value.trim();e.target.nextElementSibling.textContent=jkT(S.H[i])}else if(e.target.tagName==='SELECT')S.H[i].a=+e.target.value;else S.H[i].n=e.target.value.trim()||`${num(i)}番の馬`;$('undo').disabled=false;rerun(true)};
+$('list').onchange=e=>{const i=+e.target.closest('.h').dataset.i;save();if(e.target.id[0]==='j'){S.H[i].j=e.target.value.trim();e.target.nextElementSibling.textContent=jkT(S.H[i])}else if(e.target.tagName==='SELECT')S.H[i].a=+e.target.value;else{S.H[i].n=e.target.value.trim()||`${num(i)}番の馬`;plist()}$('undo').disabled=false;rerun(true)};
 function near(){const d=CO[S.v].ds;if(!d.includes(S.d))S.d=d.reduce((a,b)=>Math.abs(b-S.d)<Math.abs(a-S.d)?b:a)}
 $('venue').onchange=e=>{S.v=e.target.value;S.io='';if(CO[S.v].j&&!S.sf)S.sf='芝';near();conds();list();rerun()};
 $('dist').onchange=e=>{S.d=+e.target.value;S.io='';rerun()};
-$('go').onclick=()=>playing?stop():start();$('again').onclick=()=>{S.seed=Math.floor(Math.random()*1e9);rerun();start()};
+$('go').onclick=()=>playing?stop():start();
 $('spd').onclick=()=>{speed=speed===4?8:speed===8?2:4;$('spd').textContent=speed+'倍速'};
 const views=()=>seg($('view'),[['course','追いかけ'],['top','上から'],['side','横から']],view,v=>{view=S.view=v;views();store();draw()});
 $('seek').oninput=e=>{if(playing)stop();T=e.target.value/1000*R.end;sync();$('go').textContent='続きから';draw()};
@@ -934,5 +955,5 @@ $('bulkgo').onclick=()=>{const H=$('bulk').value.split(/\n/).map(l=>l.trim()).fi
 function boot(d){let s=d&&d.S;if(!valid(s))try{s=JSON.parse(localStorage.getItem('tenkai1'))}catch(e){}if(valid(s))S=s;view=VW[S.view]?S.view:'course';views();all();if(d&&d.bulk)$('bulk').value=d.bulk;if(d&&d.page)$('page').value=d.page;T=R.end*.6;sync();draw();$('go').textContent='スタート';let first=true;const g=$('go').onclick;$('go').onclick=()=>{if(first&&$('go').textContent==='スタート')T=0;first=false;g()};
   records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
 const hot=window.claude?.hot;hot?.snapshot(()=>({S,bulk:$('bulk').value,page:$('page').value}));hot?.ready?hot.ready(boot):boot(hot?.data??{});
-window.__t={SK,KC,kick,rng,rate,runAdd,get RUN(){return RUN},set RUN(v){RUN=v},KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
+window.__t={KE,PS,get TY(){return TY},SK,KC,kick,rng,rate,runAdd,get RUN(){return RUN},set RUN(v){RUN=v},KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
 }</script></body></html>
