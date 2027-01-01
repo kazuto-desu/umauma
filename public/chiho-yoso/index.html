@@ -224,6 +224,7 @@
       e.target.value = "";
     };
     bar.querySelector("#sbExport").onclick = async () => {
+      await padSync(db);
       const out = { app: APP.app, exportedAt: new Date().toISOString(), collections: {} };
       for (const [k, v] of db._all()) { const col = k.slice(0, k.indexOf("/")); (out.collections[col] ||= {})[k.slice(k.indexOf("/") + 1)] = v.data; }
       const raw = new Blob([JSON.stringify(out)], { type: "application/json" }), day = new Date().toISOString().slice(0, 10);
@@ -243,9 +244,18 @@
     };
   }
 
+  // レース展開シミュレーターで付けたパドックの評価（この端末の tenkai-sim）を、記録の「paddock」に入れる。書き出し・同期にも一緒に入る。新しい方を残す
+  async function padSync(db) {
+    try {
+      const d = await new Promise((res, rej) => { const r = indexedDB.open("tenkai-sim", 1); r.onupgradeneeded = () => r.result.createObjectStore("docs"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      let rows; try { rows = await new Promise((res, rej) => { const q = d.transaction("docs").objectStore("docs").getAll(IDBKeyRange.bound("pad/", "pad/\uffff")); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } finally { d.close(); }
+      const have = new Map(db._all().filter(([k]) => k.startsWith("paddock/")).map(([k, v]) => [k.slice(8), v.data]));
+      for (const x of rows) { if (!x || !x.id || /_jra-/.test(x.id) !== /^jra/.test(APP.app)) continue; const o = have.get(x.id); if (!o || (o.at || 0) < x.at) await db.collection("paddock").doc(x.id).set(x); }
+    } catch (e) { console.warn(e); }
+  }
   let dbObj = null;
   const ready = new Promise(res => {
-    const start = () => { try { dbObj = makeDb(); accountBar(dbObj); res(dbObj); } catch (e) { console.error(e); res(null); } };
+    const start = () => { try { dbObj = makeDb(); accountBar(dbObj); { const o = dbObj; let first = true; o.collection("paddock").onSnapshot(() => { if (first) { first = false; padSync(o); } }); document.addEventListener("visibilitychange", () => { if (!document.hidden) padSync(o); }); } res(dbObj); } catch (e) { console.error(e); res(null); } };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   });
   // ページの側は claude.ai 版と同じく `claude.use("db")` で受け取る
@@ -431,6 +441,8 @@ table.tr { min-width: 520px }
 .traits .tr-blue { background: #dbe8ff; color: #1d4fb8 } .traits .tr-red { background: #ffe0dc; color: #b3261e }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .traits .tr-blue { background: #1d3157; color: #a9c4ff } :root:not([data-theme="light"]) .traits .tr-red { background: #4a1e1a; color: #ffb4a9 } }
 
+/* PC：左右の余白をなくし、新聞は端から端まで使う（スマホは今までどおり）。1頭の幅 --cw は頭数に合わせて fitPaper が決める */
+@media (min-width: 901px) { .wrap { max-width: none } .paperpanel { grid-column: 1 / -1 } .paperpanel:has(.paper .col, #tb tr) { order: -1 } .topv .tv-bet { columns: 400px auto; column-gap: 36px } .topv .tv-bet > * { break-inside: avoid } .topv .tv-ichi, .topv .tv-lb { break-after: avoid } }
 /* 新聞（馬柱） */
 .viewsw { display: flex; gap: 6px; margin: 10px 0 6px }
 .viewsw button { padding: 6px 14px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); font-weight: 700; border-radius: 999px; font-size: .85rem }
@@ -439,7 +451,7 @@ table.tr { min-width: 520px }
 .paper { direction: ltr; display: inline-flex; flex-direction: row-reverse; font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif; color: #1d1d1d; font-size: 12px; line-height: 1.35 }
 .paper .lab { position: sticky; right: 0; z-index: 2; background: #1d1d1d; color: #fbf7ec; width: 26px; display: flex; flex-direction: column }
 .paper .lab div { writing-mode: vertical-rl; text-orientation: upright; font-weight: 800; font-size: 11px; letter-spacing: .1em; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #555 }
-.paper .col { width: 96px; border-left: 1px solid #1d1d1d; display: flex; flex-direction: column; align-self: stretch }
+.paper .col { width: var(--cw, 96px); flex: none; border-left: 1px solid #1d1d1d; display: flex; flex-direction: column; align-self: stretch }
 .paper .col.cut { background: #efece3 } .paper .col.pick { background: #fff6dc }
 .paper .cell { border-bottom: 1px solid #b9b2a0; padding: 3px 4px; overflow: hidden }
 .paper .c-waku { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; border-bottom: 2px solid #1d1d1d }
@@ -460,6 +472,7 @@ table.tr { min-width: 520px }
 .paper .lab .h-fin { height: 38px }
 .paper .lab .h-waku { height: 40px } .paper .lab .h-mark { height: 58px } .paper .lab .h-name { height: 150px } .paper .lab .h-info { height: 64px } .paper .lab .h-odds { height: 44px }
 .paper .lab .h-tr { height: 74px } .paper .lab .h-tk { height: 110px } .paper .lab .h-past { height: 100px } .paper .lab .h-cm { flex: 1; min-height: 92px }
+@media (min-width: 901px) { .paper .c-mark, .paper .lab .h-mark { height: 42px } .paper .c-info, .paper .lab .h-info { height: 56px } .paper .c-odds, .paper .lab .h-odds { height: 30px } .paper .c-tk, .paper .lab .h-tk { height: 30px } .paper .c-tk > br:first-child { display: none } .paper .c-tr, .paper .lab .h-tr { height: 30px } .paper .c-cm, .paper .lab .h-cm { min-height: 40px } }
 .paperhead { font-family: "Shippori Mincho", serif; border: 2px solid #1d1d1d; border-bottom: 0; background: #fbf7ec; color: #1d1d1d; padding: 8px 10px; margin-top: 8px }
 .paperhead .t { font-size: 18px; font-weight: 800 } .paperhead .k { font-size: 12.5px; margin-top: 4px; line-height: 1.6 }
 
@@ -604,6 +617,9 @@ details.others[open] { display: grid; gap: 10px }
       <div class="popchk lowchk" id="lowchk" hidden></div>
       <div class="tribox" id="tribox" hidden></div>
       <div class="infofx" id="infofx" hidden></div>
+    </section>
+
+    <section class="panel paperpanel" aria-label="出馬表">
       <div class="viewsw" id="viewsw" role="tablist" aria-label="出馬表の見せ方"><button type="button" data-view="paper">新聞</button><button type="button" data-view="table">表（オッズ・体重を直す）</button></div>
       <div class="paperwrap" id="paperwrap"><div class="paper" id="paper"></div></div>
       <div class="tablewrap" id="tablewrap">
@@ -2713,6 +2729,8 @@ function jockeyStyleTag(h, m) {
 }
 // 新聞の欄の高さを、中身が一番多い馬に合わせて広げる（「穴そろい」「狙い」や長い取捨が見切れないように）
 function fitPaper() { const P = document.getElementById("paper"); if (!P || !P.offsetParent) return;
+  // PC：横に動かさなくても全頭見えるように、1頭の幅を頭数で割って決める（62pxより狭いと読めないので、その時だけ横に動かす）
+  const n = P.querySelectorAll(".col").length; if (n && innerWidth > 900) P.style.setProperty("--cw", Math.max(62, Math.min(170, Math.floor(($("#paperwrap").clientWidth - 26) / n * 10) / 10)) + "px"); else P.style.removeProperty("--cw");
   for (const k of ["mark", "info", "odds", "tk", "tr", "cm"]) { const cs = [...P.querySelectorAll(".col .c-" + k)], hd = P.querySelector(".lab .h-" + k); cs.forEach(c => c.style.height = ""); if (hd) hd.style.height = "";
     if (!cs.length) continue; const base = cs[0].clientHeight, mx = Math.max(...cs.map(c => c.scrollHeight)); if (mx > base) { cs.forEach(c => c.style.height = (mx + 1) + "px"); if (hd) hd.style.height = (mx + 1) + "px"; } } }
 // 逃げ確率（12/21 ユーザーの判断・新聞に出すだけ）：過去3走の序盤の位置・競馬ブックの展開予想・枠・単勝オッズ・距離・ライバルの数から「1コーナーを先頭で回る確率」を出す。
@@ -2733,6 +2751,8 @@ function nigeYoso(hs, race) {
   const tk = ord.length ? ord[0] : null;
   return { u1: S[0], u2: S[1] ?? null, p, tk, agree: tk != null && tk === S[0], note: "1コーナーを先頭で回る確率。一番高い馬は、記録では約5割が本当に逃げた（60%以上なら約7割）" };
 }
+// 新聞の枠の幅が変わったら、1頭の幅を決め直す
+let fitW = 0; if (window.ResizeObserver) new ResizeObserver(e => { const w = Math.round(e[0].contentRect.width); if (w && w !== fitW) { fitW = w; requestAnimationFrame(fitPaper); } }).observe(document.getElementById("paperwrap"));
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
   const JS = jockeyStyle();
