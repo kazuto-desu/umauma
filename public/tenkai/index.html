@@ -50,7 +50,9 @@ ol{list-style:none;margin:12px 0 0;padding:0}
 #res li{grid-template-columns:50px 28px minmax(0,1fr) auto}#res li:nth-child(-n+3) .pl{color:var(--hot);font-size:22px}
 .pl{white-space:nowrap;font-family:"Dela Gothic One",sans-serif;font-size:16px}
 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm small,.mg{color:var(--sub);font-size:13px}.nm small{display:block}.mg{text-align:right}
-#mc li{grid-template-columns:28px minmax(0,1fr) 92px}
+#mc li{grid-template-columns:28px minmax(0,1fr) 92px;padding-left:8px;padding-right:8px}
+#mc .zh{display:block;padding:6px 8px;font-size:13px;font-weight:700;border-top:0;margin-top:8px;border-radius:8px 8px 0 0}#mc .zh small{font-weight:400;font-size:12px;margin-left:8px;color:var(--ink)}
+#mc .z1{background:rgba(255,205,80,.24)}#mc .z2{background:rgba(120,190,255,.2)}#mc .z3{background:rgba(224,140,90,.2)}#mc .zh.z1{background:#ffd257;color:#2a1a05}#mc .zh.z2{background:#a9d3f7;color:#0e2233}#mc .zh.z3{background:#e0a27c;color:#2e1405}#mc .zh.z4{background:#4a2c50}#mc .zh:not(.z4) small{color:inherit}
 .bar{position:relative;height:22px;background:#1d0d23;border-radius:4px;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:#8d5f86}.bar i+i{background:var(--hot)}
 .bn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc{text-align:right;font-size:13px;line-height:1.3;color:var(--sub)}.pc b{display:block;font-size:17px;color:var(--ink)}
@@ -887,8 +889,10 @@ function pats(){anas();$('pat').innerHTML=PT.map(([v,t])=>`<button aria-pressed=
   const y=TY[S.bias];$('pth').textContent=str8()?'どの馬が勝つか（多い順に3つ）':'どの馬が逃げるか（多い順に3つ）';
   $('pt3').innerHTML=y?y.P.map((p,i)=>`<button aria-pressed="${an==null&&i===pt}" aria-label="${num(p.l)}番が${str8()?'勝つ':'逃げる'}パターン"><span class="ld">${chip(p.l)}${Math.round(p.c/2)}%</span><small>1着 ${num(p.a)}番</small></button>`).join(''):'<button disabled>計算中</button>';
   if(y)[...$('pt3').children].forEach((b,i)=>b.onclick=()=>{pt=i;an=null;rerun(false,true);start()})}
+// 一覧の色分け：200回の勝率（画面に出す数字）で区切る。地方の記録1,223レースで、20%以上は1着、10〜20%は2着、5〜10%は3着が、ほぼ一番多い着順だった
+const ZN=[[20,'1番手ゾーン','勝率20%以上'],[10,'2番手ゾーン','勝率10〜20%'],[5,'3番手ゾーン','勝率5〜10%'],[0,'それ以外','勝率5%未満']],zoneW=c=>ZN.findIndex(z=>Math.round(c/2)>=z[0])+1;
 // 選んだ馬場の展開を画面に出す
-function showP(){const y=TY[S.bias],{w,t}=y;$('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map(i=>`<li>${chip(i)}<div><div class="bn">${esc(S.H[i].n)}（${SN[S.H[i].s]}）</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`).join('');
+function showP(){const y=TY[S.bias],{w,t}=y;$('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map((i,k,A)=>{const z=zoneW(w[i]),c=!k||zoneW(w[A[k-1]])!==z;return(c?`<li class="zh z${z}">${ZN[z-1][1]}<small>${ZN[z-1][2]}</small></li>`:'')+`<li class="z${z}">${chip(i)}<div><div class="bn">${esc(S.H[i].n)}（${SN[S.H[i].s]}）</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`}).join('');
   const q=an!=null&&y.A.find(a=>a.i===an),z=q||y.P[pt]||y.P[0];$('patn').textContent=q?`穴展開：ふつうで、${num(q.i)}番${S.H[q.i].n}が勝つ、一番ありそうな展開です（200回のうち${q.c}回）。`:str8()?`${PT.find(p=>p[0]===S.bias)[1]}で、${num(z.l)}番が勝つパターンです（200回のうち${z.c}回）。`:`${PT.find(p=>p[0]===S.bias)[1]}で、${num(z.l)}番が逃げるパターンです（200回のうち${z.c}回）。その中では、${num(z.a)}番の1着が一番多く、${z.u}回でした。`;
   if(!playing&&S.seed!==z.seed){S.seed=z.seed;R=sim(S.seed,true);T=Math.min(T,R.end);sync();result();draw();store()}
   if(want){want=false;start()}}
