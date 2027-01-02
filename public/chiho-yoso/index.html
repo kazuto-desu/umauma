@@ -2755,6 +2755,10 @@ function nigeYoso(hs, race) {
 }
 // 新聞の枠の幅が変わったら、1頭の幅を決め直す
 let fitW = 0; if (window.ResizeObserver) new ResizeObserver(e => { const w = Math.round(e[0].contentRect.width); if (w && w !== fitW) { fitW = w; requestAnimationFrame(fitPaper); } }).observe(document.getElementById("paperwrap"));
+// 園田の外枠：7・8枠で、展開予想が逃げ・好位の馬。表示だけで、点数・印・買い目には使わない（ユーザーの判断・2027/1/3）
+// 記録514頭の3着内47%（多角的評価の予想は38%）。買い目に足す試算では良くならなかった
+const gaiOK = (h, r) => !!(r && r.venue === "園田" && !h.scratched && h.waku >= 7 && h.tenkai && ["逃げ", "好位"].includes(h.tenkai.group));
+const gaiTag = (h, r) => gaiOK(h, r) ? `<span class="tr-blue" title="7・8枠で前に行く馬。記録514頭の3着内47%（予想は38%）。点数と買い目には入れていません">園田の外枠</span>` : "";
 function renderPaper(a, order) {
   const r = current.race || {}, byU = new Map(a.rows.map(x => [x.h.umaban, x])), hs = current.horses.filter(h => !h.scratched);
   const JS = jockeyStyle();
@@ -2781,7 +2785,7 @@ function renderPaper(a, order) {
       <div class="cell c-info">${esc(h.sex_age || "")} ${h.weight || ""}<br><b>${esc(h.jockey || "")}</b>${h.apprentice ? esc(h.apprentice) : ""}<br><span style="font-size:10.5px">${esc(h.trainer || "")}${h.bw_diff_input != null ? ` ${h.bw_diff_input > 0 ? "+" : ""}${h.bw_diff_input}kg` : ""}</span></div>
       <div class="cell c-odds"><b>${h.odds ?? (x.pseudo ? "(" + x.pseudo + ")" : "-")}</b>${pop ? `<span style="font-size:10.5px">倍 ${pop}人</span>` : ""}${(a.toshu.multiPicks || []).includes(x) ? `<br><b style="color:#c4161c">狙い</b>` : ""}${x.soroi ? `<br><b style="color:#c4161c">穴そろい</b>` : ""}</div>
       <div class="cell c-tk">${NY && NY.u1 === h.umaban ? `<br><b style="color:#c4161c">逃げ確率 ${Math.round(NY.p[h.umaban] * 100)}%</b>` : NY && (NY.u2 === h.umaban || NY.p[h.umaban] >= 0.2) ? `<br><span style="font-size:10.5px;color:#c4161c">逃げ確率 ${Math.round(NY.p[h.umaban] * 100)}%</span>` : ""}${h.tenkai ? `<br><span style="font-size:10.5px">展開:${esc(h.tenkai.group)}</span>` : ""}${x.senkoVRank || x.matsuVRank ? `<br><span style="font-size:10.5px" title="先行力：過去走の1コーナーの位置（と展開予想）／末脚力：過去走の上がり3F（距離をそろえて比べる）と、位置を上げた分">${x.senkoVRank && x.senkoVRank <= 5 ? `<b style="color:#c4161c">先行${x.senkoVRank}位</b>` : `先行${x.senkoVRank ? x.senkoVRank + "位" : "－"}`}<br>${x.matsuVRank && x.matsuVRank <= 5 ? `<b style="color:#c4161c">末脚${x.matsuVRank}位</b>` : `末脚${x.matsuVRank ? x.matsuVRank + "位" : "－"}`}</span>` : ""}</div>
-      <div class="cell c-tr">${jockeyStyleTag(h, JS)}${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
+      <div class="cell c-tr">${jockeyStyleTag(h, JS)}${gaiTag(h, r)}${T.map(t => `<span class="tr-${t.color}">${esc(t.name)}</span>`).join("")}</div>
       ${past}
       <div class="cell c-cm">${h.training ? `<b>調</b>${esc(h.training)}<br>` : ""}${sc.text ? `<b>厩</b>${esc(sc.text)}` : ""}${h.point ? `<br><b>記</b>${x.pointTone && x.pointTone !== "どちらとも" ? `【${x.pointTone}】` : ""}${esc(h.point)}` : ""}</div>
     </div>`; }).join("");
@@ -2791,6 +2795,7 @@ function renderPaper(a, order) {
   ph.innerHTML = `<div class="t">${esc(r.venue || "")} ${r.no ?? "?"}R　${esc(r.name || "")} ${esc(r.class || "")}　${r.distance ?? ""}m ${esc(r.course || "")}</div>` +
     (r.tenkai ? `<div class="k">展開 ペース${esc(r.tenkai.pace || "?")}：${["逃げ", "好位", "中位", "後方"].map(gp => { const us = r.tenkai.order.filter(u => r.tenkai.group[u] === gp); return us.length ? gp + us.map(C).join("") : ""; }).filter(Boolean).join("　")}</div>` : "") +
     (NY ? `<div class="k"><b>逃げ確率</b>　${C(NY.u1)} ${Math.round(NY.p[NY.u1] * 100)}%${NY.u2 ? `・${C(NY.u2)} ${Math.round(NY.p[NY.u2] * 100)}%` : ""}　${NY.tk != null ? (NY.agree ? "（競馬ブックの逃げ予想も" + C(NY.u1) + "）　" : `（競馬ブックの逃げ予想は${C(NY.tk)}）　`) : ""}<span style="font-size:11px">${esc(NY.note)}</span></div>` : "") +
+    ((G => G.length ? `<div class="k"><b>園田の外枠</b>　${G.map(h => C(h.umaban)).join("")}　<span style="font-size:11px">7・8枠で前に行く馬。記録では3着内47%（予想は38%）。2・3着の相手の参考で、点数と買い目には入れていません</span></div>` : "")(hs.filter(h => gaiOK(h, r)))) +
     (r.kenkai ? `<div class="k"><b>見解</b>　${esc(r.kenkai)}</div>` : "");
   setView(paperView);
 }
@@ -3543,7 +3548,7 @@ function render() {
     rows.push(`<tr class="h${x.mark === "◎" ? " ana" : ""}" data-u="${h.umaban}" tabindex="0">
       <td class="mk${x.mark === "◎" ? " a" : ""}">${x.mark}</td>
       <td><span class="ub" style="background:var(--w${h.waku});color:var(--w${h.waku}t)">${h.umaban}</span></td>
-      <td><div class="nm">${esc(h.name)}</div><div class="sub">${esc(h.sex_age || "")} ${esc(h.jockey)} ${h.apprentice || ""}${h.weight || ""}・${esc(h.affil || "")}${esc(h.trainer || "")}${x.layoff ? "・休み明け" : ""}${h.transfer_first ? "・転入初戦" : ""}${h.visitor ? "・遠征" : ""}${(() => { const T = OiModel.traits(h, current.race); return T.length ? `<div class="traits">${T.map(t => `<span class="tr-${t.color}" title="${esc(t.why + (t.name === "捲り" ? (() => { const mk = OiModel.makuri(h); return mk ? `（${mk.of}走中${mk.n}回・${mk.recent ? "前走" : "近走"}の通過${mk.last.pass}→${mk.last.finish ?? "?"}着）` : ""; })() : ""))}">${esc(t.name)}</span>`).join("")}</div>` : ""; })()}${jockeyLine(h.jockey)}${h.style ? `・展開${esc(h.style)}` : ""}${h.rt != null ? `・RT${h.rt}` : ""}${h.blinker ? "・B" : ""}</div></td>
+      <td><div class="nm">${esc(h.name)}</div><div class="sub">${esc(h.sex_age || "")} ${esc(h.jockey)} ${h.apprentice || ""}${h.weight || ""}・${esc(h.affil || "")}${esc(h.trainer || "")}${x.layoff ? "・休み明け" : ""}${h.transfer_first ? "・転入初戦" : ""}${h.visitor ? "・遠征" : ""}${(() => { const T = OiModel.traits(h, current.race); const gt = gaiTag(h, current.race); return T.length || gt ? `<div class="traits">${gt}${T.map(t => `<span class="tr-${t.color}" title="${esc(t.why + (t.name === "捲り" ? (() => { const mk = OiModel.makuri(h); return mk ? `（${mk.of}走中${mk.n}回・${mk.recent ? "前走" : "近走"}の通過${mk.last.pass}→${mk.last.finish ?? "?"}着）` : ""; })() : ""))}">${esc(t.name)}</span>`).join("")}</div>` : ""; })()}${jockeyLine(h.jockey)}${h.style ? `・展開${esc(h.style)}` : ""}${h.rt != null ? `・RT${h.rt}` : ""}${h.blinker ? "・B" : ""}</div></td>
       <td><input class="odds" type="number" step="0.1" min="1" id="od-${h.umaban}" data-u="${h.umaban}" value="${h.odds ?? ""}" placeholder="${x.pseudo ? "予想" + x.pseudo : "倍"}" aria-label="${esc(h.name)}の単勝オッズ"></td>
       <td class="num">${pct(x.p)}<div class="sub">${pct(x.pm)}</div></td>
       <td class="num">${`${pct(x.p3)}<div class="sub">${pct(x.p3m)}</div>${x.q3 != null ? `<div class="sub${x.value >= a.cfg.multiValue && x.p3m >= a.cfg.multiMinP3 ? " mv" : ""}" title="多角的評価：オッズと過去走・調教・厩舎・状態・展開・特性を、記録から学んだ重みで合わせた3着内の確率。（）はオッズの見込みの何倍か">多角 ${pct(x.q3)}（×${x.value.toFixed(1)}）</div>` : ""}${x.soroi ? `<div class="sub soroi" title="6番人気以下で、調教も厩舎の話も良い馬">穴そろい</div>` : ""}${h.placeOdds ? `<div class="sub" title="複勝オッズの下限で計算">複${h.placeOdds[0]}-${h.placeOdds[1]}・期待値<b class="${x.ev3 >= 1 ? "won" : ""}">${x.ev3.toFixed(2)}</b></div>` : ""}`}</td>
