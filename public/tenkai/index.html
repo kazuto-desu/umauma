@@ -43,7 +43,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--sub)}label.f select{widt
 .h input,.h select{width:100%;font-size:16px}.h .x{padding:0;background:none;font-size:20px}
 .jk{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px;color:var(--sub)}.jk input{color:var(--ink)}
 .p{display:grid;grid-template-columns:28px minmax(0,1fr) 180px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.p .bn{font-size:14px}.p .seg button{font-size:17px}
-#ana{margin-top:10px}#ana button{display:flex;align-items:center;gap:8px;width:100%;min-height:58px;padding:6px 10px;margin-bottom:6px;text-align:left;line-height:1.35;border:2px solid #ffd84a;background:none}#ana button[aria-pressed=true]{background:#ffd84a;color:#28142f}#ana .an{flex:none;background:#ffd84a;color:#28142f;font-weight:700;border-radius:6px;padding:2px 7px}#ana button[aria-pressed=true] .an{background:#28142f;color:#ffd84a}#ana .t{min-width:0;overflow-wrap:anywhere}#ana small{display:block;font-size:12px;font-weight:500}#pt3 small{display:block;font-size:12px;line-height:1.3;font-weight:500}#pt3 button{min-height:62px;line-height:1.3;padding:4px 2px}#pt3 .ld{display:flex;justify-content:center;align-items:center;gap:4px}#pat small{display:block;font-size:12px;line-height:1.2;font-weight:500}#pat button{min-height:54px;line-height:1.3}
+#ana{margin-top:10px}#ana button{display:flex;align-items:center;gap:8px;width:100%;min-height:58px;padding:6px 10px;margin-bottom:6px;text-align:left;line-height:1.35;border:2px solid #ffd84a;background:none}#ana button[aria-pressed=true]{background:#ffd84a;color:#28142f}#ana .an{flex:none;background:#ffd84a;color:#28142f;font-weight:700;border-radius:6px;padding:2px 7px}#ana button[aria-pressed=true] .an{background:#28142f;color:#ffd84a}#ana .no{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;line-height:1.35;border:2px solid #8fc7ff;border-radius:10px}#ana .no .an{background:#8fc7ff;max-width:6.2em;text-align:center}#ana .t{min-width:0;overflow-wrap:anywhere}#ana small{display:block;font-size:12px;font-weight:500}#pt3 small{display:block;font-size:12px;line-height:1.3;font-weight:500}#pt3 button{min-height:62px;line-height:1.3;padding:4px 2px}#pt3 .ld{display:flex;justify-content:center;align-items:center;gap:4px}#pat small{display:block;font-size:12px;line-height:1.2;font-weight:500}#pat button{min-height:54px;line-height:1.3}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #res li,#mc li{display:grid;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 ol{list-style:none;margin:12px 0 0;padding:0}
@@ -863,15 +863,17 @@ let mcT=0,mcRun=0,TY={},want=false,pt=0,an=null;const PT=[[1,'前残り'],[0,'�
 // 回の集まり K のうち、a が勝って、全馬の順位が平均 m に一番近い回
 const near1=(O,K,a,m)=>{let k0=0,c=1e9;K.forEach(k=>{const o=O[k][0];if(o[0]!==a)return;const v=o.reduce((z,i,j)=>z+Math.abs(j-m[i])/(1+m[i]),0);if(v<c){c=v;k0=k}});return SD(k0)};
 // 穴展開：「ふつう」の200回で30回以上（15%以上）勝った、5番人気以下の馬。地方の記録1,222レースでは402頭いて、1着6%・3着内26%（同じくらいのオッズの穴は3着内22%）。人気はこの判定だけに使い、強さや展開には入れない
-const AN=30,anaOK=()=>!CO[S.v].j&&!S.fl;
+// 穴の1着は来にくい：穴馬ぜんぶの1着を足しても200回で40回（20%）未満。地方の記録では214レースあり、穴の1着は7%（全体15%、オッズからの見込み12%）。3着内には56%のレースで穴が1頭以上来ているので、1着だけの目安
+const BN=40,AN=30,anaOK=()=>!CO[S.v].j&&!S.fl;
 function pick(O){const n=S.H.length,w=Array(n).fill(0),t=Array(n).fill(0),G={};O.forEach(([o,l],k)=>{w[o[0]]++;o.forEach((i,j)=>{if(j<3)t[i]++});(G[l]=G[l]||[]).push(k)});
   const P=Object.entries(G).sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([l,K])=>{const u=Array(n).fill(0),m=Array(n).fill(0);K.forEach(k=>{const o=O[k][0];u[o[0]]++;o.forEach((i,j)=>m[i]+=j/K.length)});
     const a=u.map((_,i)=>i).sort((a,b)=>u[b]-u[a]||m[a]-m[b])[0];return{l:+l,c:K.length,a,u:u[a],seed:near1(O,K,a,m)}});
   const A=w.map((c,i)=>[i,c]).filter(([i,c])=>anaOK()&&c>=AN&&S.H[i].k>=5).sort((a,b)=>b[1]-a[1]).map(([i,c])=>{const K=O.map((_,k)=>k).filter(k=>O[k][0][0]===i),m=Array(n).fill(0);K.forEach(k=>O[k][0].forEach((h,j)=>m[h]+=j/K.length));return{i,c,seed:near1(O,K,i,m)}});
-  return{w,t,P,A}}
+  // B＝穴馬（5番人気以下）が勝った回数の合計
+  const B=S.H.some(h=>h.k>=5)?w.reduce((z,c,i)=>z+(S.H[i].k>=5?c:0),0):null;return{w,t,P,A,B}}
 const str8=()=>geo().L===1000;
 function anas(){const e=$('ana'),y=TY[0];e.hidden=!!CO[S.v].j;if(e.hidden)return;const m=t=>e.innerHTML=`<p class="sub">穴展開：${t}</p>`;
-  if(S.fl)return m('「全馬一律3」の時は判定しません。');if(!S.H.some(h=>h.k))return m('オッズがわからないので判定できません。');if(!y)return m('計算中');if(!y.A.length)return m('このレースにはありません。');
+  if(S.fl)return m('「全馬一律3」の時は判定しません。');if(!S.H.some(h=>h.k))return m('オッズがわからないので判定できません。');if(!y)return m('計算中');if(!y.A.length){if(y.B==null||y.B>=BN)return m('このレースにはありません。');e.innerHTML=`<div class="no"><span class="an">穴の1着は来にくい</span><span class="t">穴馬ぜんぶで1着 ${Math.round(y.B/2)}%<small>こういうレースの記録は、穴の1着7%（全体は15%）。3着内には半分以上のレースで穴が来ています。</small></span></div>`;return}
   e.innerHTML=y.A.map(a=>`<button data-i="${a.i}" aria-pressed="${an===a.i}"><span class="an">穴展開</span>${chip(a.i)}<span class="t">${esc(S.H[a.i].n)}が勝つ展開　${Math.round(a.c/2)}%<small>貼った時${S.H[a.i].k}番人気・こういう馬の記録は1着6%、3着内26%</small></span></button>`).join('');
   [...e.children].forEach(b=>b.onclick=()=>{S.bias=0;pt=0;an=+b.dataset.i;rerun(false,true);start()})}
 function pats(){anas();$('pat').innerHTML=PT.map(([v,t])=>`<button aria-pressed="${v===S.bias}">${t}${TY[v]?'':'<small>計算中</small>'}</button>`).join('');[...$('pat').children].forEach((b,i)=>b.onclick=()=>{S.bias=PT[i][0];pt=0;an=null;rerun(false,true);start()});
