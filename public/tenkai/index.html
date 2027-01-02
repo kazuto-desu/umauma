@@ -45,18 +45,18 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--sub)}label.f select{widt
 .p{display:grid;grid-template-columns:28px minmax(0,1fr) 180px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.p .bn{font-size:14px}.p .seg button{font-size:17px}
 #ana{margin-top:10px}#ana button{display:flex;align-items:center;gap:8px;width:100%;min-height:58px;padding:6px 10px;margin-bottom:6px;text-align:left;line-height:1.35;border:2px solid #ffd84a;background:none}#ana button[aria-pressed=true]{background:#ffd84a;color:#28142f}#ana .an{flex:none;background:#ffd84a;color:#28142f;font-weight:700;border-radius:6px;padding:2px 7px}#ana button[aria-pressed=true] .an{background:#28142f;color:#ffd84a}#ana .no{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;line-height:1.35;border:2px solid #8fc7ff;border-radius:10px}#ana .no .an{background:#8fc7ff;max-width:6.2em;text-align:center}#ana .t{min-width:0;overflow-wrap:anywhere}#ana small{display:block;font-size:12px;font-weight:500}#pt3 small{display:block;font-size:12px;line-height:1.3;font-weight:500}#pt3 button{min-height:62px;line-height:1.3;padding:4px 2px}#pt3 .ld{display:flex;justify-content:center;align-items:center;gap:4px}#pat small{display:block;font-size:12px;line-height:1.2;font-weight:500}#pat button{min-height:54px;line-height:1.3}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#res li,#mc li{display:grid;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+#mc li{display:grid;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 ol{list-style:none;margin:12px 0 0;padding:0}
-#res li{grid-template-columns:50px 28px minmax(0,1fr) auto}#res li:nth-child(-n+3) .pl{color:var(--hot);font-size:22px}
-.pl{white-space:nowrap;font-family:"Dela Gothic One",sans-serif;font-size:16px}
-.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm small,.mg{color:var(--sub);font-size:13px}.nm small{display:block}.mg{text-align:right}
 #mc li{grid-template-columns:28px minmax(0,1fr) 92px;padding-left:8px;padding-right:8px}
 #mc .zh{display:block;padding:6px 8px;font-size:13px;font-weight:700;border-top:0;margin-top:8px;border-radius:8px 8px 0 0}#mc .zh small{font-weight:400;font-size:12px;margin-left:8px;color:var(--ink)}
 #mc .z1{background:rgba(255,205,80,.24)}#mc .z2{background:rgba(120,190,255,.2)}#mc .z3{background:rgba(224,140,90,.2)}#mc .zh.z1{background:#ffd257;color:#2a1a05}#mc .zh.z2{background:#a9d3f7;color:#0e2233}#mc .zh.z3{background:#e0a27c;color:#2e1405}#mc .zh.z4{background:#4a2c50}#mc .zh:not(.z4) small{color:inherit}
 .bar{position:relative;height:22px;background:#1d0d23;border-radius:4px;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:#8d5f86}.bar i+i{background:var(--hot)}
+.bl{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.bl .bi{flex:1 0 auto;white-space:nowrap}.bi{font-size:12px;color:var(--sub);line-height:1.5}#mc .bar{height:14px;margin-top:2px}.rs{flex:none;font-size:12px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:5px;border:1px solid var(--line);color:var(--ink);background:#28142f}.rs.t{background:#fff;color:#c2211c;border-color:#fff}
+#rs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}#rs[hidden]{display:none}#rs span.g{display:inline-flex;align-items:center;gap:5px}
 .bn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc{text-align:right;font-size:13px;line-height:1.3;color:var(--sub)}.pc b{display:block;font-size:17px;color:var(--ink)}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}textarea{width:100%;min-height:140px;padding:10px 12px;font-size:16px}
+.ex:not(.on *){display:none!important}.hd{display:flex;align-items:center;justify-content:space-between;gap:10px}.q{flex:none;width:36px;min-height:36px;padding:0;border-radius:50%;font-size:15px;color:var(--sub);position:relative}.q::after{content:'';position:absolute;inset:-5px}.q[aria-expanded=true]{background:var(--ink);color:#28142f}
 #msg{min-height:1.5em;font-size:14px;color:var(--sub);margin-top:8px}
 @media(min-width:820px){main{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#play{max-width:1080px;margin:auto}#runners{grid-row:span 3}}
 </style></head><body>
@@ -64,21 +64,20 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 <header><h1>レース展開シミュレーター</h1><p id="cond"></p></header>
 <div id="stage"><canvas id="scene" role="img" aria-label="レースの画面"></canvas><canvas id="map" role="img" aria-label="コース全体での位置"></canvas><div id="phase"></div><div id="photo" hidden></div></div>
 <div id="order" aria-label="今の順番"></div>
-<div id="vw"><div class="seg" id="view"></div><div id="ana" hidden></div><p class="sub" style="margin:10px 0 4px">馬場</p><div class="seg" id="pat"></div><p class="sub" style="margin:10px 0 4px" id="pth">どの馬が逃げるか（多い順に3つ）</p><div class="seg" id="pt3"></div></div>
+<div id="vw"><div class="seg" id="view"></div><div id="ana" hidden></div><div class="hd" style="margin:8px 0 4px"><p class="sub">馬場</p><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><div class="seg" id="pat"></div><p class="sub" style="margin:10px 0 4px" id="pth">どの馬が逃げるか（多い順に3つ）</p><div class="seg" id="pt3"></div><p class="sub ex" id="patn" style="margin-top:8px"></p></div>
 <div id="play"><button id="go">スタート</button><button id="spd" aria-label="再生の速さ">4倍速</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="レースの位置"></div>
 <main>
-<section id="paste"><h2>出馬表から読み取る</h2><p class="sub">競馬ブックの出馬表のページを全部コピーして貼ると、競馬場・距離・馬名・騎手・脚質・強さが入ります。「馬体重」のページ（下に展開予想があります）も続けて貼ると、脚質とペースは展開予想を優先します。「調教」「厩舎の話」のページも続けて貼ると、その評価も使います。</p><label class="f" id="recbox" style="margin-top:10px" hidden>記録したレースから選ぶ（地方版・中央版）<select id="rec"></select></label><textarea id="page" aria-label="出馬表のページを貼る" placeholder="ここに貼り付け" style="min-height:84px;margin-top:10px"></textarea><div class="row"><button id="read">読み取る</button><button id="wipe">空にする</button></div><p id="rmsg" role="status" class="sub" style="margin-top:8px"></p></section>
-<section id="cset"><h2>レースの条件</h2><div class="grid">
+<section id="paste"><div class="hd"><h2>出馬表から読み取る</h2><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><p class="sub ex">競馬ブックの出馬表のページを全部コピーして貼ると、競馬場・距離・馬名・騎手・脚質・強さが入ります。「馬体重」のページ（下に展開予想があります）も続けて貼ると、脚質とペースは展開予想を優先します。「調教」「厩舎の話」のページも続けて貼ると、その評価も使います。</p><label class="f" id="recbox" style="margin-top:10px" hidden>記録したレースから選ぶ（地方版・中央版）<select id="rec"></select></label><textarea id="page" aria-label="出馬表のページを貼る" placeholder="ここに貼り付け" style="min-height:84px;margin-top:10px"></textarea><div class="row"><button id="read">読み取る</button><button id="wipe">空にする</button></div><p id="rmsg" role="status" class="sub" style="margin-top:8px"></p></section>
+<section id="cset"><div class="hd"><h2>レースの条件</h2><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><div class="grid">
 <label class="f">競馬場<select id="venue"></select></label><label class="f">距離<select id="dist"></select></label></div>
 <div id="sfbox" hidden><p class="sub" style="margin:12px 0 4px">コース</p><div class="seg" id="sf"></div></div><p class="sub" style="margin:12px 0 4px">ペース</p><div class="seg" id="pace"></div>
-<p class="sub" style="margin:12px 0 4px">馬の強さ</p><div class="seg" id="flsw"></div><p class="sub" id="flnote" style="margin-top:6px"></p><p class="sub" style="margin:12px 0 4px">騎手の傾向</p><div class="seg" id="jksw"></div><p class="sub" id="jknote" style="margin-top:6px"></p>
-<p class="sub" id="pnote" style="margin-top:10px"></p></section>
-<section id="pad"><h2>パドックの評価</h2><p class="sub">付けた馬だけ、強さに足し引きします。見ていない馬は「ー」のままにしてください。</p><div id="plist" style="margin-top:12px"></div><div class="row"><button id="pclr">全部「ー」に戻す</button></div><p class="sub" id="pdn" role="status" style="margin-top:8px"></p></section>
-<section id="runners"><h2>出走馬</h2><p class="sub">最初の馬は見本です。脚質と強さを選ぶと、すぐ反映されます。</p><div id="list" style="margin-top:12px"></div>
+<p class="sub" style="margin:12px 0 4px">馬の強さ</p><div class="seg" id="flsw"></div><p class="sub ex" id="flnote" style="margin-top:6px"></p><p class="sub" style="margin:12px 0 4px">騎手の傾向</p><div class="seg" id="jksw"></div><p class="sub" id="jknote" style="margin-top:6px"></p>
+<p class="sub ex" id="pnote" style="margin-top:10px"></p></section>
+<section id="pad"><div class="hd"><h2>パドックの評価</h2><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><p class="sub ex">付けた馬だけ、強さに足し引きします。見ていない馬は「ー」のままにしてください。</p><div id="plist" style="margin-top:12px"></div><div class="row"><button id="pclr">全部「ー」に戻す</button></div><p class="sub" id="pdn" role="status" style="margin-top:8px"></p></section>
+<section id="runners"><div class="hd"><h2>出走馬</h2><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><p class="sub ex">最初の馬は見本です。脚質と強さを選ぶと、すぐ反映されます。</p><div id="list" style="margin-top:12px"></div>
 <div class="row"><button id="add">馬を足す</button><button id="rand">おまかせで作る</button><button id="undo" disabled>元に戻す</button></div><p id="msg" role="status"></p>
 <details><summary>まとめて入力する</summary><p class="sub" style="margin-bottom:8px">1行に1頭。「馬名 脚質 強さ」の順に書きます。脚質は逃・先・差・追、強さは1〜5です（省くと、差・3になります）。</p><textarea id="bulk" aria-label="まとめて入力"></textarea><div class="row"><button id="bulkgo">この内容にする</button></div></details></section>
-<section><h2>このレースの結果</h2><p class="sub" id="patn" style="margin-bottom:8px"></p><p id="story"></p><ol id="res"></ol></section>
-<section><h2>200回走らせると</h2><p class="sub">選んでいる馬場での割合です。入れた設定だけで計算した割合です。実際の勝率ではないので、馬券の根拠にはなりません。</p><ol id="mc"></ol></section>
+<section><div class="hd"><h2>勝率ランキング</h2><button class="q" aria-expanded="false" aria-label="説明を見る">？</button></div><p class="sub ex">選んでいる馬場で200回走らせた時の、1着と3着内の割合です。入れた設定だけで計算しています。実際の勝率ではないので、馬券の根拠にはなりません。人気は出馬表を貼った時のオッズの順です。予想ボードに結果が入ると、実際の着順も出ます。</p><div id="rs" hidden></div><ol id="mc"></ol></section>
 </main>
 <script>// 出馬表の読み取り（地方競馬予想ボードと同じもの）
 (function (root) {
@@ -862,10 +861,6 @@ function fromRace(p,rt,learn){
   const tx=(r.surface||'')+(r.course||'');return{H:out,sh:/障/.test(tx+(r.name||'')),sf:/芝/.test(tx)?'芝':'ダ',io:/外/.test(r.course||'')?'外':/内/.test(r.course||'')?'内':'',v:r.venue,d:r.distance,pace:tk&&{S:-1,M:0,H:1}[tk.pace],guess,fore,no:r.no,dt:r.date}}
 // ---- 画面 ----
 const mg=(a,b)=>{const l=(b-a)*16/2.4;return l<.12?'ハナ':l<.3?'アタマ':l<.45?'クビ':l<.65?'1/2馬身':l<.9?'3/4馬身':l>10?'大差':(Math.round(l*2)/2)+'馬身'};
-function result(){
-  const p=R.pass,rk=(j,i)=>p[j]?p[j].indexOf(i)+1:null;
-  $('res').innerHTML=R.ord.map((i,k)=>`<li><span class="pl">${k+1}着</span>${chip(i)}<span class="nm">${esc(S.H[i].n)}<small>${SN[S.H[i].s]}${rk(1,i)?`・4コーナー${rk(1,i)}番手`:''}</small></span><span class="mg">${k?mg(R.tm[R.ord[k-1]],R.tm[i]):'1着'}</span></li>`).join('');
-  const w=R.ord[0],c=rk(1,w),n=R.n;$('story').textContent=`${paceN(paceV())}。${num(w)}番${S.H[w].n}が${!c?'勝ちました':c===1?'先頭のまま押し切りました':c<=Math.ceil(n/3)?`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}抜け出しました`:`4コーナー${c}番手から${R.inn[w]?'内を突いて':''}差し切りました`}。`}
 // 前残り・ふつう・差し届くを200回ずつ走らせ、最初のコーナーで先頭の馬ごとに分けて、多い順に3パターン見せる（直線だけのコースは勝つ馬ごと）
 // 各パターンで見せるのは、その中で一番多く勝った馬が勝つ回のうち、全馬の順位がそのパターンの平均に一番近い回
 let mcT=0,mcRun=0,TY={},want=false,pt=0,an=null;const PT=[[1,'前残り'],[0,'ふつう'],[-1,'差し届く']],SD=k=>9001+k*77,ldr=r=>(r.pass[2]||r.ord)[0];
@@ -882,8 +877,8 @@ function pick(O){const n=S.H.length,w=Array(n).fill(0),t=Array(n).fill(0),G={};O
   const B=S.H.some(h=>h.k>=5)?w.reduce((z,c,i)=>z+(S.H[i].k>=5?c:0),0):null;return{w,t,P,A,B}}
 const str8=()=>geo().L===1000;
 function anas(){const e=$('ana'),y=TY[0];e.hidden=!!CO[S.v].j;if(e.hidden)return;const m=t=>e.innerHTML=`<p class="sub">穴展開：${t}</p>`;
-  if(S.fl)return m('「全馬一律3」の時は判定しません。');if(!S.H.some(h=>h.k))return m('オッズがわからないので判定できません。');if(!y)return m('計算中');if(!y.A.length){if(y.B==null||y.B>=BN)return m('このレースにはありません。');e.innerHTML=`<div class="no"><span class="an">穴の1着は来にくい</span><span class="t">穴馬ぜんぶで1着 ${Math.round(y.B/2)}%<small>こういうレースの記録は、穴の1着8%（全体は15%）。3着内には半分以上のレースで穴が来ています。</small></span></div>`;return}
-  e.innerHTML=y.A.map(a=>`<button data-i="${a.i}" aria-pressed="${an===a.i}"><span class="an">穴展開</span>${chip(a.i)}<span class="t">${esc(S.H[a.i].n)}が勝つ展開　${Math.round(a.c/2)}%<small>貼った時${S.H[a.i].k}番人気・こういう馬の記録は1着6%、3着内25%</small></span></button>`).join('');
+  if(S.fl)return m('「全馬一律3」の時は判定しません。');if(!S.H.some(h=>h.k))return m('オッズがわからないので判定できません。');if(!y)return m('計算中');if(!y.A.length){if(y.B==null||y.B>=BN)return m('このレースにはありません。');e.innerHTML=`<div class="no"><span class="an">穴の1着は来にくい</span><span class="t">穴馬ぜんぶで1着 ${Math.round(y.B/2)}%<small class="ex">こういうレースの記録は、穴の1着8%（全体は15%）。3着内には半分以上のレースで穴が来ています。</small></span></div>`;return}
+  e.innerHTML=y.A.map(a=>`<button data-i="${a.i}" aria-pressed="${an===a.i}"><span class="an">穴展開</span>${chip(a.i)}<span class="t">${esc(S.H[a.i].n)}が勝つ展開　${Math.round(a.c/2)}%<small>${S.H[a.i].k}番人気<span class="ex">・貼った時のオッズの順です。こういう馬の記録は1着6%、3着内25%</span></small></span></button>`).join('');
   [...e.children].forEach(b=>b.onclick=()=>{S.bias=0;pt=0;an=+b.dataset.i;rerun(false,true);start()})}
 function pats(){anas();$('pat').innerHTML=PT.map(([v,t])=>`<button aria-pressed="${v===S.bias}">${t}${TY[v]?'':'<small>計算中</small>'}</button>`).join('');[...$('pat').children].forEach((b,i)=>b.onclick=()=>{S.bias=PT[i][0];pt=0;an=null;rerun(false,true);start()});
   const y=TY[S.bias];$('pth').textContent=str8()?'どの馬が勝つか（多い順に3つ）':'どの馬が逃げるか（多い順に3つ）';
@@ -892,9 +887,15 @@ function pats(){anas();$('pat').innerHTML=PT.map(([v,t])=>`<button aria-pressed=
 // 一覧の色分け：200回の勝率（画面に出す数字）で区切る。地方の記録1,223レースで、20%以上は1着、10〜20%は2着、5〜10%は3着が、ほぼ一番多い着順だった
 const ZN=[[20,'1番手ゾーン','勝率20%以上'],[10,'2番手ゾーン','勝率10〜20%'],[5,'3番手ゾーン','勝率5〜10%'],[0,'それ以外','勝率5%未満']],zoneW=c=>ZN.findIndex(z=>Math.round(c/2)>=z[0])+1;
 // 選んだ馬場の展開を画面に出す
-function showP(){const y=TY[S.bias],{w,t}=y;$('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map((i,k,A)=>{const z=zoneW(w[i]),c=!k||zoneW(w[A[k-1]])!==z;return(c?`<li class="zh z${z}">${ZN[z-1][1]}<small>${ZN[z-1][2]}</small></li>`:'')+`<li class="z${z}">${chip(i)}<div><div class="bn">${esc(S.H[i].n)}（${SN[S.H[i].s]}）</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`}).join('');
+// 予想ボードに入った実際の結果。見せるだけで、計算には使わない（レースのIDと、馬番・馬名が合う時だけ）
+let RS=null;const rsOf=i=>RS&&RS.id===S.id&&S.H[i].u&&RS.m[S.H[i].u]&&RS.m[S.H[i].u].n===S.H[i].n?RS.m[S.H[i].u]:null,rsF=r=>r.f?r.f+'着':r.s;
+const rsT=i=>{const r=rsOf(i);return r?`<span class="rs${r.f&&r.f<=3?' t':''}">結果 ${esc(rsF(r))}</span>`:''};
+async function resLoad(){const id=S.id,o=JSON.stringify(RS);let x=null;if(SITE&&id)try{const d=await odb(/_jra-/.test(id)?'jra-keiba-yoso':'chiho-keiba-yoso');try{const v=await ask(d.transaction('docs').objectStore('docs').get('races/'+id)),r=v&&v.data;if(r&&r.hasResult&&r.race){const m={};for(const h of r.race.horses||[]){const q=h.result||{},f=q.finish&&q.finish<90?q.finish:0;if(h.umaban&&(f||q.stop))m[h.umaban]={n:String(h.name).slice(0,18),f,s:String(q.stop||'')}}if(Object.keys(m).length)x={id,m}}}finally{d.close()}}catch(e){}
+  if(S.id!==id)return;RS=x;if(o!==JSON.stringify(x)&&TY[S.bias])mcl()}
+function mcl(){const {w,t}=TY[S.bias],L=S.H.map((h,i)=>[i,rsOf(i)]).filter(([,r])=>r&&r.f&&r.f<=3).sort((a,b)=>a[1].f-b[1].f);$('rs').hidden=!L.length;$('rs').innerHTML='<b>実際の結果</b>'+L.map(([i,r])=>`<span class="g">${r.f}着${chip(i)}</span>`).join('');$('mc').innerHTML=S.H.map((h,i)=>i).sort((a,b)=>w[b]-w[a]||t[b]-t[a]).map((i,k,A)=>{const z=zoneW(w[i]),c=!k||zoneW(w[A[k-1]])!==z;return(c?`<li class="zh z${z}">${ZN[z-1][1]}<small>${ZN[z-1][2]}</small></li>`:'')+`<li class="z${z}">${chip(i)}<div><div class="bn">${esc(S.H[i].n)}</div><div class="bl"><div class="bi">${SN[S.H[i].s]}${S.H[i].k?`・${S.H[i].k}番人気`:''}</div>${rsT(i)}</div><div class="bar"><i style="width:${t[i]/2}%"></i><i style="width:${w[i]/2}%"></i></div></div><span class="pc"><b>1着 ${Math.round(w[i]/2)}%</b>3着内 ${Math.round(t[i]/2)}%</span></li>`}).join('');}
+function showP(){const y=TY[S.bias];mcl();
   const q=an!=null&&y.A.find(a=>a.i===an),z=q||y.P[pt]||y.P[0];$('patn').textContent=q?`穴展開：ふつうで、${num(q.i)}番${S.H[q.i].n}が勝つ、一番ありそうな展開です（200回のうち${q.c}回）。`:str8()?`${PT.find(p=>p[0]===S.bias)[1]}で、${num(z.l)}番が勝つパターンです（200回のうち${z.c}回）。`:`${PT.find(p=>p[0]===S.bias)[1]}で、${num(z.l)}番が逃げるパターンです（200回のうち${z.c}回）。その中では、${num(z.a)}番の1着が一番多く、${z.u}回でした。`;
-  if(!playing&&S.seed!==z.seed){S.seed=z.seed;R=sim(S.seed,true);T=Math.min(T,R.end);sync();result();draw();store()}
+  if(!playing&&S.seed!==z.seed){S.seed=z.seed;R=sim(S.seed,true);T=Math.min(T,R.end);sync();draw();store()}
   if(want){want=false;start()}}
 function mc(){clearTimeout(mcT);const id=++mcRun;pats();if(TY[S.bias])showP();else $('patn').textContent='ありそうな展開を計算しています…';
   mcT=setTimeout(()=>{const next=()=>{const b=[S.bias,0,1,-1].find(b=>!TY[b]);if(b==null)return;const O=[];
@@ -904,7 +905,7 @@ const seg=(el,A,cur,fn)=>{el.innerHTML=A.map(([v,n])=>`<button aria-pressed="${v
 function rerun(keep,pat){if(!pat){TY={};pt=0;an=null}want=false;playing=false;frz=0;R=sim(S.seed,true);T=keep?Math.min(T,R.end):0;sync();$('go').textContent=keep&&T?'続きから':'スタート';
   $('cond').textContent=`${S.v} ${CO[S.v].j?(turf()?'芝':'ダ'):''}${S.d}m・${S.H.length}頭`;const a=autoPace(),g=geo();
   $('pnote').textContent=`${g.L===1000?'直線だけのコース。':`${g.left?'左':'右'}回り${turf()&&CO[S.v].out(S.d)?'（外回り）':''}・1周約${g.loop}m・直線約${g.L}m。`}${S.pace==='auto'?`逃げ・先行の数から、${paceN(a)}と見ています。`:''}`;
-  result();draw();mc();store()}
+  draw();mc();store()}
 function conds(){
   $('venue').innerHTML=[['地方',0],['中央',1]].map(([n,j])=>`<optgroup label="${n}">${Object.keys(CO).filter(v=>!!CO[v].j===!!j).map(v=>`<option${v===S.v?' selected':''}>${v}</option>`).join('')}</optgroup>`).join('');$('sfbox').hidden=!CO[S.v].j;seg($('sf'),[['芝','芝'],['ダ','ダート']],S.sf||'ダ',v=>{S.sf=v;S.io='';near();conds();rerun()});$('dist').innerHTML=dists().map(d=>`<option value="${d}"${d===S.d?' selected':''}>${d}m</option>`).join('');
   seg($('pace'),[['auto','自動'],[-1,'スロー'],[0,'平均'],[1,'ハイ']],S.pace,v=>{S.pace=v;conds();rerun()});seg($('flsw'),[[false,'過去走から出す'],[true,'全馬一律3']],!!S.fl,v=>{S.fl=v;conds();list();rerun()});$('flnote').textContent=S.fl?'過去走の強さを使いません。脚質・枠・位置取り・末脚・騎手・厩舎・調教・パドックで決まります。':'過去走の着順・着差・クラス・相手の強さから出します。オッズと人気は使っていません。';
@@ -924,18 +925,19 @@ $('list').onchange=e=>{const i=+e.target.closest('.h').dataset.i;save();if(e.tar
 function near(){const d=CO[S.v].ds;if(!d.includes(S.d))S.d=d.reduce((a,b)=>Math.abs(b-S.d)<Math.abs(a-S.d)?b:a)}
 $('venue').onchange=e=>{S.v=e.target.value;S.io='';if(CO[S.v].j&&!S.sf)S.sf='芝';near();conds();list();rerun()};
 $('dist').onchange=e=>{S.d=+e.target.value;S.io='';rerun()};
+document.querySelectorAll('.q').forEach(b=>b.onclick=()=>b.setAttribute('aria-expanded',b.closest('section,#vw').classList.toggle('on')));
 $('go').onclick=()=>playing?stop():start();
 $('spd').onclick=()=>{speed=speed===4?8:speed===8?2:4;$('spd').textContent=speed+'倍速'};
 const views=()=>seg($('view'),[['course','追いかけ'],['top','上から'],['side','横から']],view,v=>{view=S.view=v;views();store();draw()});
 $('seek').oninput=e=>{if(playing)stop();T=e.target.value/1000*R.end;sync();$('go').textContent='続きから';draw()};
 $('add').onclick=()=>{save();{const u=S.H.some(h=>h.u)?Math.max(...S.H.map((h,i)=>num(i)))+1:0;S.H.push({n:`${u||S.H.length+1}番の馬`,s:2,a:3,...(u?{u,w:8}:{})})};list();rerun();$('n'+(S.H.length-1)).focus()};
 $('rand').onclick=()=>{hist.push(JSON.stringify(S));delete S.id;pdn();const A=['アカネ','ツキノ','ハマノ','ゴロウ','キラリ','スナノ','カワセ','モモノ','ダイチ','ヨイノ'],B=['ダッシュ','オウジ','ムスメ','ボーイ','ホマレ','ステップ','キャノン','ワルツ','ロケット','サブロー'],n=8+Math.floor(Math.random()*7),u=new Set;while(u.size<n)u.add(A[Math.floor(Math.random()*10)]+B[Math.floor(Math.random()*10)]);S.H=[...u].map(x=>{const r=Math.random();return{n:x,s:r<.13?0:r<.43?1:r<.78?2:3,a:clamp(Math.round(3+(Math.random()+Math.random()-1)*2.6),1,5)}});say(`${n}頭の架空のレースを作りました。`);list();rerun()};
-$('undo').onclick=()=>{if(!hist.length)return;const o=JSON.parse(hist.pop());if(Array.isArray(o))S.H=o;else{S=o;conds()}say('元に戻しました。');list();if(S.id)padSave();else pdn();rerun()};
+$('undo').onclick=()=>{if(!hist.length)return;const o=JSON.parse(hist.pop());if(Array.isArray(o))S.H=o;else{S=o;conds()}say('元に戻しました。');list();if(S.id)padSave();else pdn();rerun();resLoad()};
 $('read').onclick=()=>{const m=t=>$('rmsg').textContent=t;let q;try{q=readPage($('page').value)}catch(e){}
   if(!q)return m('馬を読み取れませんでした。出馬表のページを、最初から最後まで全部コピーして貼ってください。');
   take(q)};
 function take(q){const m=t=>$('rmsg').textContent=t;if(q.sh)return m('障害レースには対応していません。');
-  hist.push(JSON.stringify(S));S=JSON.parse(JSON.stringify(S));S.H=q.H;const w=[];if(CO[q.v])S.v=q.v;else w.push('競馬場');if(q.d>=700&&q.d<=3700)S.d=q.d;else w.push('距離');S.sf=q.sf;S.io=q.io;S.pace=q.pace==null?'auto':q.pace;S.id=pid(q);all();padLoad();q.jn=S.H.filter(h=>jkOf(h.j)).length;
+  hist.push(JSON.stringify(S));S=JSON.parse(JSON.stringify(S));S.H=q.H;const w=[];if(CO[q.v])S.v=q.v;else w.push('競馬場');if(q.d>=700&&q.d<=3700)S.d=q.d;else w.push('距離');S.sf=q.sf;S.io=q.io;S.pace=q.pace==null?'auto':q.pace;S.id=pid(q);all();padLoad();resLoad();q.jn=S.H.filter(h=>jkOf(h.j)).length;
   m(`${CO[q.v]?q.v:''}${q.no?q.no+'R':''} ${q.H.length}頭を読み取りました。脚質は${q.fore?(q.fore===q.H.length?'展開予想':`${q.fore}頭が展開予想、残りは過去走`):'過去走の位置取り'}から付けました。${Object.keys(jkNow()).length?`騎手の傾向は${q.jn}頭分あります。`:''}${q.guess?`過去走がない${q.guess}頭は「差し」にしています。`:''}${w.length?`${w.join('と')}は読めなかったので、下で選んでください。`:''}`)}
 // ---- 地方版・中央版の記録（この端末の中だけ）。読むだけで、書き込まない ----
 const SITE=/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname),SRC=[['c','地方','chiho-keiba-yoso'],['j','中央','jra-keiba-yoso']],VN={oi:'大井',kawasaki:'川崎',funabashi:'船橋',urawa:'浦和',sonoda:'園田',himeji:'姫路',nagoya:'名古屋',kasamatsu:'笠松',kanazawa:'金沢',kochi:'高知',saga:'佐賀',mizusawa:'水沢',morioka:'盛岡',monbetsu:'門別','jra-sapporo':'札幌','jra-hakodate':'函館','jra-fukushima':'福島','jra-niigata':'新潟','jra-tokyo':'東京','jra-nakayama':'中山','jra-chukyo':'中京','jra-kyoto':'京都','jra-hanshin':'阪神','jra-kokura':'小倉'};
@@ -944,7 +946,7 @@ const ask=q=>new Promise((ok,ng)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>ng
 // パドックの評価は、自分の入れ物（tenkai-sim）にレースごとに残す。予想ボードを開くと、記録の「paddock」に入る（書き出し・同期も一緒）
 const VK=Object.fromEntries(Object.entries(VN).map(([k,v])=>[v,k])),pname=id=>{const[d,v,n]=id.split('_');return`${d.slice(5).replace('-','/')} ${VN[v]}${+n}R`};
 const pid=q=>VK[q.v]&&+q.no?`${/^\d{4}-\d\d-\d\d$/.test(q.dt||'')?q.dt:new Date(Date.now()+324e5).toISOString().slice(0,10)}_${VK[q.v]}_${String(q.no).padStart(2,'0')}`:null;
-const pdn=t=>$('pdn').textContent=t||(!SITE?'このページでは、評価は記録に残りません。公開ページで付けてください。':S.id?`${pname(S.id)}の評価として記録します。`:'記録したレースを選ぶか出馬表を貼ると、評価が記録に残ります。');
+const pdn=t=>{$('pdn').classList.toggle('ex',!t);$('pdn').textContent=t||(!SITE?'このページでは、評価は記録に残りません。公開ページで付けてください。':S.id?`${pname(S.id)}の評価として記録します。`:'記録したレースを選ぶか出馬表を貼ると、評価が記録に残ります。')};
 let pq=Promise.resolve();
 function padSave(){if(!SITE||!S.id)return pdn();const id=S.id,[date,,no]=id.split('_'),H=S.H.filter(h=>h.u&&h.p),x={id,date,venue:VN[id.split('_')[1]],no:+no,at:Date.now(),marks:Object.fromEntries(H.map(h=>[h.u,h.p])),names:Object.fromEntries(H.map(h=>[h.u,h.n]))};
   pq=pq.then(async()=>{const d=await odb('tenkai-sim');try{await ask(d.transaction('docs','readwrite').objectStore('docs').put(x,'pad/'+id))}finally{d.close()}if(S.id===id)pdn(`${pname(id)}の評価を記録しました（${H.length}頭）。`)}).catch(()=>pdn('評価を記録できませんでした。'))}
@@ -965,7 +967,7 @@ function jkFit(rows){
   for(const [j,a] of Object.entries(G))if(a.length>=30)T[j]=[Math.round(a.reduce((x,y)=>x+y,0)/(a.length+K)*1000)/1000,a.length];return T}
 let recN=0;
 async function records(){
-  if(!SITE)return;$('back').hidden=false;const id=++recN,note=t=>{if(id===recN)$('jknote').textContent=t};
+  if(!SITE)return;$('back').hidden=false;const id=++recN,note=(t,x)=>{if(id===recN){$('jknote').textContent=t;$('jknote').classList.toggle('ex',!!x)}};
   try{const all=[],say=[],before=JSON.stringify([JKS,LWS]);
     for(const k of ['tenkaiJK','tenkaiJK-c','tenkaiJK-j'])localStorage.removeItem(k);// 前の版の置き場所を片付ける
     const own=await odb('tenkai-sim'),Q=[];let sum=0;try{
@@ -982,19 +984,19 @@ async function records(){
     for(const [k,nm,,n] of Q){if(!n){if(k==='j'||!Object.keys(JK).length)JKS[k]={};continue}JKS[k]=C.T[k];const m=Object.keys(C.T[k]).length;say.push(`${nm}${n}レース（${m?m+'人':'まだ足りません'}）`)}
     }finally{own.close()}
     if(id!==recN)return;
-    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。隊列の予想と、強さに入れる相手の強さと、直線の末脚も、同じ記録から出しています。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。');
+    note(say.length?`騎手の傾向は、この端末の記録から計算しています：${say.join('、')}。30回以上乗った騎手だけに出ます。隊列の予想と、強さに入れる相手の強さと、直線の末脚も、同じ記録から出しています。`:'騎手の傾向は、この端末の地方競馬版・中央競馬版に記録がたまると使えます。',true);
     $('recbox').hidden=!all.length;const G={};for(const a of all){const [d,v,n]=a.x.slice(6).split('_');(G[d+' '+a.nm]||=[]).push([a.dbn+'|'+a.x,`${+d.slice(5,7)}/${+d.slice(8)} ${VN[v]||v} ${+n}R`])}
     $('rec').innerHTML='<option value="">選んでください</option>'+Object.keys(G).sort().slice(-60).reverse().map(g=>`<optgroup label="${esc(g)}">${G[g].sort((a,b)=>a[0]<b[0]?-1:1).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</optgroup>`).join('');
     if(before!==JSON.stringify([JKS,LWS])&&!playing){list();if(S.H.some(h=>h.j||h.q))rerun(true)}
   }catch(e){note('この端末の記録を読めませんでした。貼り付けと手入力は使えます。')}}
 $('rec').onchange=async e=>{const [n,k]=e.target.value.split('|');if(!k)return;let q;try{const x=await odb(n),v=await ask(x.transaction('docs').objectStore('docs').get(k)),d=v&&v.data;x.close();q=d&&d.race&&fromRace({horses:d.race.horses,race:{...d.race.race,date:d.date,venue:d.venue||d.race.race.venue,no:d.no}})}catch(e){}q?take(q):$('rmsg').textContent='このレースは読み取れませんでした。'};
 // 予想ボードで記録を足して戻ってきた時に、一覧と傾向を新しくする
-addEventListener('pageshow',e=>{if(e.persisted)records()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!playing)records()});
+addEventListener('pageshow',e=>{if(e.persisted){resLoad();records()}});document.addEventListener('visibilitychange',()=>{if(document.hidden)return;resLoad();if(!playing)records()});
 $('wipe').onclick=()=>{$('page').value='';$('rmsg').textContent='';$('page').focus()};
 $('bulkgo').onclick=()=>{const H=$('bulk').value.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const w=l.normalize('NFKC').split(/[\s,、]+/);let s=2,a=3;const nm=[];w.forEach((x,i)=>{if(i&&/^(逃げ?|先行?|差し?|追込?|追い込み)$/.test(x))s=ST.indexOf(x[0]);else if(i&&/^[1-5]$/.test(x))a=+x;else nm.push(x)});return{n:nm.join(' ').slice(0,18),s,a}});
   if(H.length<2||H.length>18)return say(`2〜18頭で入力してください（今は${H.length}頭）。`);hist.push(JSON.stringify(S));delete S.id;pdn();S.H=H;say(`${H.length}頭にしました。`);list();rerun()};
 function boot(d){let s=d&&d.S;if(!valid(s))try{s=JSON.parse(localStorage.getItem('tenkai1'))}catch(e){}if(valid(s))S=s;view=VW[S.view]?S.view:'course';views();all();if(d&&d.bulk)$('bulk').value=d.bulk;if(d&&d.page)$('page').value=d.page;T=R.end*.6;sync();draw();$('go').textContent='スタート';let first=true;const g=$('go').onclick;$('go').onclick=()=>{if(first&&$('go').textContent==='スタート')T=0;first=false;g()};
-  padLoad();records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
+  padLoad();resLoad();records();const ro=new ResizeObserver(()=>draw());ro.observe(cv)}
 const hot=window.claude?.hot;hot?.snapshot(()=>({S,bulk:$('bulk').value,page:$('page').value}));hot?.ready?hot.ready(boot):boot(hot?.data??{});
 window.__t={KN,get an(){return an},ldr,get pt(){return pt},KE,PS,get TY(){return TY},SK,KC,kick,rng,rate,runAdd,get RUN(){return RUN},set RUN(v){RUN=v},KF,HS,quiet:x=>{S=x},LWS,LW0,KA,lnNew,lnAdd,lnFit,wants,KX,KP,firstC:()=>firstC(S.d,geo()),geo,gap:()=>{const W=cv.clientWidth,H=cv.clientHeight,P=spread(W,H,at(T)),[k,cx,cy]=topK(W,H,P),Q=P.map(p=>{const w=tw(p);return[W/2+(w[0]-cx)*k,topY(H,k,cy,p)]});let g=99,out=0;Q.forEach((a,i)=>{if(a[0]<8||a[0]>W-8||a[1]<H*.24||a[1]>H-8)out++;Q.forEach((b,j)=>{if(j<i)g=Math.min(g,Math.hypot(a[0]-b[0],a[1]-b[1]))})});return[g,out,2*clamp(LW*k*.47,6.2,8)]},get JK(){return JKS.c},get JKS(){return JKS},view:v=>{view=v;views();draw()},goal:()=>{playing=false;T=goalT();sync();draw()},stop:i=>{playing=false;T=stops()[i];sync();si=i;draw()},stops,R:()=>R,fromRace,st:()=>[T,si,pan,frz,$('photo').hidden,card],get T(){return T},get gT(){return goalT()},sim,readPage,jkOf,at:x=>{playing=false;T=x*R.end;sync();draw()},get S(){return S},set S(v){S=v;all()}};
 }</script></body></html>
