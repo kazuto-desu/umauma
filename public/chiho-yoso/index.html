@@ -842,10 +842,12 @@ details.others[open] { display: grid; gap: 10px }
   const courseKey = race => `${race.venue || ""}_${race.distance || ""}${/外/.test(race.course || "") ? "外" : /内/.test(race.course || "") ? "内" : ""}`;
   // 記録した結果から、コース（競馬場・距離・内外）ごとに「3着内に入った馬のうち逃げ・先行の割合」を集計する。
   // races: [{venue, race}]（race は結果つきのレース）。exclude に入れたレースは数えない（そのレース自身の答えを使わないため）
+  // 成績ページに通過順が載っていないレースで、着差や馬体重を通過順と読んでいた古い記録を見分ける（ほとんどの馬が1つしか持たない）
+  const passBad = r => { const L = r.horses.filter(h => h.result && h.result.finish && h.result.finish < 90).map(h => (h.result.passing || []).filter(v => v > 0).length); return L.length > 0 && L.filter(x => x === 1).length >= L.length * .6; };
   function buildCourseData(races, exclude) {
     const out = {};
     for (const d of races) {
-      const r = d.race; if (!r || r === exclude || !r.race) continue;
+      const r = d.race; if (!r || r === exclude || !r.race || passBad(r)) continue;
       const key = courseKey({ venue: d.venue || r.race.venue || "大井", ...r.race });
       const hs = r.horses.filter(h => h.result && h.result.finish && (h.result.passing || []).some(v => v > 0)), n = hs.length;
       if (n < 5) continue;
@@ -2108,7 +2110,7 @@ details.others[open] { display: grid; gap: 10px }
         for (let k = i + 1; k < Math.min(i + 14, t.length); k++) {
           if (/人気$/.test(t[k])) break;
           const parts = t[k].split(/\t+/);
-          if (!passing.length && k > i + 2 && parts.every(p => num(p) != null && !/\./.test(p))) passing = parts.map(num);
+          if (!passing.length && time == null && k > i + 2 && parts.every(p => num(p) != null && !/\./.test(p))) passing = parts.map(num);
           if (/^\d\.\d\d\.\d$|^\d\d\.\d$/.test(t[k]) && time == null) time = t[k];
           const lm = t[k].match(/^\((\d+\.\d)\)$/); if (lm) l3 = +lm[1];
         }
@@ -3091,7 +3093,10 @@ function styleOf(h, n) {
   return q === 1 ? "逃げ" : q <= Math.max(2, Math.round(n / 3)) ? "先行" : q <= Math.round(n * 2 / 3) ? "差し" : "追込";
 }
 const isOuter = r => /外/.test(r.race.course || "");
+// 通過順を読み違えた古い記録は、馬場の傾向に数えない
+const passMis = d => { const L = d.race.horses.filter(h => h.result && h.result.finish && h.result.finish < 90).map(h => (h.result.passing || []).filter(x => x > 0).length); return L.length > 0 && L.filter(x => x === 1).length >= L.length * .6; };
 function biasStats(list) {
+  list = list.filter(d => !passMis(d));
   const st = { races: list.length, top3: 0, front: 0, run: 0, runFront: 0, nigeWin: 0, nigeTop3: 0, nigeRaces: 0, in3: 0, out3: 0, runIn: 0, runOut: 0, fastTop3: 0, fastRaces: 0, winners: [] };
   for (const d of list) {
     const hs = d.race.horses.filter(h => !h.scratched && h.result && h.result.finish), n = hs.length;
